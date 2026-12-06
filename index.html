@@ -90,7 +90,7 @@
       .map-tabs{display:inline-flex;gap:6px}
       .map-tab{border:1.5px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:999px;font:inherit;font-size:13.5px;font-weight:700;padding:6px 16px;cursor:pointer;min-height:36px}
       .map-tab.sel{background:var(--accent);border-color:var(--accent);color:#fff}
-      .map-time{font-weight:700;font-size:15px;color:var(--ink2);white-space:nowrap}
+      .map-time{font-weight:700;font-size:17px;color:var(--ink2);white-space:nowrap}
       .map-box{position:relative;height:340px;border-radius:12px;overflow:hidden;background:#e9efe9;touch-action:none;cursor:grab;margin-top:10px}
       .map-view{position:absolute;inset:0;transform-origin:50% 50%}
       .map-tiles img{position:absolute;width:256px;height:256px;user-select:none;-webkit-user-drag:none;pointer-events:none}
@@ -1979,10 +1979,9 @@ function loadRain(){
   MAP.rainAt = Date.now();
   fetch("https://api.rainviewer.com/public/weather-maps.json").then(function(r){ return r.json(); }).then(function(d){
     var host = d.host, frames = [];
-    var past = d.radar.past || [];
-    if (past.length){ var lp = past[past.length - 1]; frames.push({ t: lp.time * 1000, path: host + lp.path, fc: false }); }
+    (d.radar.past || []).forEach(function(f){ frames.push({ t: f.time * 1000, path: host + f.path, fc: false }); });
     (d.radar.nowcast || []).forEach(function(f){ frames.push({ t: f.time * 1000, path: host + f.path, fc: true }); });
-    MAP.rain = frames; MAP.rainPastN = frames.length ? 1 : 0;
+    MAP.rain = frames; MAP.rainPastN = (d.radar.past || []).length;
     if (MAP.mode === "rain"){
       MAP.frames = frames;
       MAP.fi = Math.max(0, MAP.rainPastN - 1);
