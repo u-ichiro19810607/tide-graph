@@ -90,7 +90,7 @@
       .map-tabs{display:inline-flex;gap:6px}
       .map-tab{border:1.5px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:999px;font:inherit;font-size:13.5px;font-weight:700;padding:6px 16px;cursor:pointer;min-height:36px}
       .map-tab.sel{background:var(--accent);border-color:var(--accent);color:#fff}
-      .map-time{font-weight:700;font-size:13.5px;color:var(--ink2)}
+      .map-time{font-weight:700;font-size:13.5px;color:var(--ink2);white-space:nowrap}
       .map-box{position:relative;height:340px;border-radius:12px;overflow:hidden;background:#e9efe9;touch-action:none;cursor:grab;margin-top:10px}
       .map-view{position:absolute;inset:0;transform-origin:50% 50%}
       .map-tiles img{position:absolute;width:256px;height:256px;user-select:none;-webkit-user-drag:none;pointer-events:none}
@@ -458,7 +458,6 @@
               <button type="button" class="map-tab" id="mapTabWind">風</button>
             </div>
             <span class="spacer" style="flex:1"></span>
-            <span class="map-time mono" id="mapTime">―</span>
           </div>
           <div class="map-box" id="mapBox">
             <div class="map-view" id="mapView">
@@ -483,6 +482,7 @@
           </div>
           <div class="map-bar">
             <button type="button" class="btn sm" id="mapPlay">▶ 再生</button>
+            <span class="map-time mono" id="mapTime">―</span>
             <input type="range" id="mapRange" min="0" max="0" value="0" step="1" aria-label="時刻">
           </div>
           <div class="map-attr">地図：国土地理院（淡色地図）／ 雨：RainViewer ／ 風：気象庁モデル（Open-Meteo経由）</div>
@@ -1884,16 +1884,31 @@ function sampleWind(lat, lng){
   var u = bil(MAP.U), v = bil(MAP.V);
   return { u: u, v: v, spd: Math.sqrt(u * u + v * v) };
 }
+function mLatLng(x, y){
+  var s = 256 * Math.pow(2, MAP.z);
+  var lng = x / s * 360 - 180;
+  var n = Math.PI - 2 * Math.PI * y / s;
+  return { lat: 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n))), lng: lng };
+}
 function spawnParticle(p){
-  p.lat = MAP.gridC.lat - 0.8 + Math.random() * 1.6;
-  p.lng = MAP.gridC.lng - 0.8 + Math.random() * 1.6;
+  var la0 = MAP.gridC.lat - 0.8, la1 = MAP.gridC.lat + 0.8;
+  var ln0 = MAP.gridC.lng - 0.8, ln1 = MAP.gridC.lng + 0.8;
+  if (MAP.cx != null && MAP.bw){
+    var tl = mLatLng(MAP.cx - MAP.bw / 2, MAP.cy - MAP.bh / 2);
+    var br = mLatLng(MAP.cx + MAP.bw / 2, MAP.cy + MAP.bh / 2);
+    var va0 = Math.max(la0, br.lat), va1 = Math.min(la1, tl.lat);
+    var vn0 = Math.max(ln0, tl.lng), vn1 = Math.min(ln1, br.lng);
+    if (va1 > va0 && vn1 > vn0){ la0 = va0; la1 = va1; ln0 = vn0; ln1 = vn1; }
+  }
+  p.lat = la0 + Math.random() * (la1 - la0);
+  p.lng = ln0 + Math.random() * (ln1 - ln0);
   p.age = 0; p.max = 40 + Math.random() * 60;
   return p;
 }
 function seedParticles(){
   MAP.parts = [];
   if (!MAP.gridC) return;
-  for (var i = 0; i < 300; i++){ var p = spawnParticle({}); p.age = Math.random() * p.max; MAP.parts.push(p); }
+  for (var i = 0; i < 800; i++){ var p = spawnParticle({}); p.age = Math.random() * p.max; MAP.parts.push(p); }
 }
 function windAnimStart(){
   if (MAP.raf || !MAP.wind) return;
@@ -1905,7 +1920,7 @@ function windAnimStart(){
     if (MAP.mode !== "wind" || !MAP.U){ MAP.raf = null; return; }
     var ctx = MAP.ctx;
     ctx.globalCompositeOperation = "destination-out";
-    ctx.fillStyle = "rgba(0,0,0,0.075)";
+    ctx.fillStyle = "rgba(0,0,0,0.06)";
     ctx.fillRect(0, 0, MAP.bw, MAP.bh);
     ctx.globalCompositeOperation = "source-over";
     ctx.lineCap = "round";
@@ -1913,7 +1928,7 @@ function windAnimStart(){
       var s = sampleWind(p.lat, p.lng);
       if (!s){ spawnParticle(p); return; }
       var a = mScreen(p.lat, p.lng);
-      var k = 0.00026;
+      var k = 0.00013;
       p.lat += s.v * k;
       p.lng += s.u * k / Math.max(0.2, Math.cos(p.lat * Math.PI / 180));
       var b = mScreen(p.lat, p.lng);
