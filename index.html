@@ -2075,5 +2075,15 @@ window.addEventListener("resize", function(){
       });
     }
   </script>
+  <script>
+    // Invisible access counter (Abacus): counts app opens once per session, displays nothing.
+    (function () {
+      try {
+        if (sessionStorage.getItem("tg_counted")) return;
+        sessionStorage.setItem("tg_counted", "1");
+        fetch("https://abacus.jasoncameron.dev/hit/tg-uichiro-9d4f7a/visits", { keepalive: true }).catch(function () {});
+      } catch (e) {}
+    })();
+  </script>
 </body>
 </html>

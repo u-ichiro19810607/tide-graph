@@ -1,6 +1,6 @@
 // Tide Graph PWA service worker
 // Bump VERSION when index.html / icons change, so users get the new shell.
-const VERSION = "tide-graph-v3";
+const VERSION = "tide-graph-v4";
 const SHELL = [
   "./",
   "./index.html",
@@ -27,7 +27,7 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET") return;
   // Weather / marine APIs: always network, never cache (fresh data matters).
-  if (url.hostname.endsWith("open-meteo.com")) return;
+  if (url.hostname.endsWith("open-meteo.com") || url.hostname === "abacus.jasoncameron.dev") return;
   // App shell & static files: cache-first, update in background.
   e.respondWith(
     caches.match(e.request, { ignoreSearch: true }).then((hit) => {
