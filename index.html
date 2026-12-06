@@ -96,6 +96,7 @@
       .map-rtile{opacity:.75}
       #mapCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
       .map-over{position:absolute;inset:0;pointer-events:none;z-index:4}
+      .map-me{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 7px rgba(26,115,232,.18),0 1px 5px rgba(0,0,0,.4);z-index:6}
       .map-pin{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--danger);border:2.5px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.4);z-index:5}
       .map-legend{position:absolute;left:8px;top:8px;z-index:6;background:rgba(18,22,28,.8);border-radius:8px;padding:5px 8px 4px;width:min(88%,400px);pointer-events:none}
       .map-legend .lg-t{color:#fff;font-size:10px;font-weight:700;margin-bottom:3px}
@@ -483,7 +484,7 @@
             <button type="button" class="btn sm" id="mapPlay">▶ 再生</button>
             <input type="range" id="mapRange" min="0" max="0" value="0" step="1" aria-label="時刻">
           </div>
-          <div class="map-attr">地図：© OpenStreetMap contributors © CARTO ／ 雨：RainViewer ／ 風：気象庁モデル（Open-Meteo経由）</div>
+          <div class="map-attr">地図：Esri World Street Map ／ 雨：RainViewer ／ 風：気象庁モデル（Open-Meteo経由）</div>
         </section>
 
         <!-- 釣果記録 -->
@@ -1762,7 +1763,7 @@ function render(){
 /* ================= 雨・風マップ（CARTO地図＋RainViewer＋気象庁モデル粒子） ================= */
 var MAP = { mode: "rain", z: 8, cx: null, cy: null, bw: 0, bh: 0, port: null, portName: "",
   rain: null, rainAt: 0, rainPastN: 0, wind: null, windFrames: null, U: null, V: null,
-  frames: [], fi: 0, playing: false, timer: null, drag: null, parts: [], raf: null, ctx: null };
+  frames: [], fi: 0, playing: false, timer: null, drag: null, parts: [], raf: null, ctx: null, myPos: null };
 var WOFFS = [-0.8, -0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6, 0.8];
 function windColor(spd){
   return spd >= 18 ? "#b00020" : spd >= 15 ? "#ff2a2a" : spd >= 12 ? "#ff8a00" :
@@ -1792,7 +1793,7 @@ function mapLayout(){
     for (var tx = x0; tx <= x1; tx++){
       var txw = ((tx % n) + n) % n;
       var left = tx * 256 - (MAP.cx - w / 2), top = ty * 256 - (MAP.cy - h / 2);
-      html += '<img alt="" draggable="false" src="https://basemaps.cartocdn.com/rastertiles/voyager/' + MAP.z + '/' + txw + '/' + ty + '.png" style="left:' + left + 'px;top:' + top + 'px">';
+      html += '<img alt="" draggable="false" src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/' + MAP.z + '/' + ty + '/' + txw + '" style="left:' + left + 'px;top:' + top + 'px">';
       if (MAP.mode === "rain" && fr && fr.path){
         html += '<img class="map-rtile" alt="" draggable="false" src="' + fr.path + '/256/' + MAP.z + '/' + txw + '/' + ty + '/4/1_1.png" style="left:' + left + 'px;top:' + top + 'px">';
       }
@@ -1803,6 +1804,11 @@ function mapLayout(){
   var over = "";
   if (pp.x > -20 && pp.x < w + 20 && pp.y > -20 && pp.y < h + 20)
     over += '<div class="map-pin" style="left:' + pp.x + 'px;top:' + pp.y + 'px"></div>';
+  if (MAP.myPos){
+    var mp = mScreen(MAP.myPos.lat, MAP.myPos.lng);
+    if (mp.x > -20 && mp.x < w + 20 && mp.y > -20 && mp.y < h + 20)
+      over += '<div class="map-me" style="left:' + mp.x + 'px;top:' + mp.y + 'px"></div>';
+  }
   $("mapOver").innerHTML = over;
   $("mapLegendRain").hidden = MAP.mode !== "rain";
   $("mapLegendWind").hidden = MAP.mode !== "wind";
@@ -2024,6 +2030,12 @@ function mapOnRender(port){
     box.addEventListener("pointerup", function(){ MAP.drag = null; });
     box.addEventListener("pointercancel", function(){ MAP.drag = null; });
     window.addEventListener("resize", function(){ mapLayout(); });
+    if (navigator.geolocation){
+      navigator.geolocation.watchPosition(function(pos){
+        MAP.myPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        mapLayout();
+      }, function(){}, { enableHighAccuracy: false, maximumAge: 60000, timeout: 15000 });
+    }
     loadRain();
     loadWind();
   }
