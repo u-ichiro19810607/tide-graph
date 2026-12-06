@@ -102,7 +102,7 @@
       .map-legend{position:absolute;left:8px;top:8px;z-index:6;background:rgba(18,22,28,.8);border-radius:8px;padding:5px 8px 4px;width:min(calc(100% - 64px),400px);pointer-events:none}
       .map-legend .lg-t{color:#fff;font-size:10px;font-weight:700;margin-bottom:3px}
       .map-legend .lg-bar{height:8px;border-radius:3px}
-      .map-legend .lg-bar.rain{background:linear-gradient(90deg,#04e9e7,#019ff4,#0300f4,#02fd02,#01c501,#fefd00,#fec700,#fe9800,#fe0000,#bc0000,#fc00fe)}
+      .map-legend .lg-bar.rain{background:linear-gradient(90deg,#a8d8ff,#3d8bff,#0057ff,#00c853,#ffee00,#ff8a00,#ff2a2a,#b000c8)}
       .map-legend .lg-bar.wind{background:linear-gradient(90deg,#a000c8,#0057ff,#00b140,#ffd400,#ff8a00,#ff2a2a,#b00020)}
       .map-legend .lg-lbls{display:flex;justify-content:space-between;color:#dfe6ee;font-size:8.5px;margin-top:2px}
       .map-ctrl{position:absolute;right:8px;top:8px;z-index:7;display:flex;flex-direction:column;gap:6px}
@@ -468,7 +468,7 @@
             <div class="map-legend" id="mapLegendRain">
               <div class="lg-t">降水量（mm/h）</div>
               <div class="lg-bar rain"></div>
-              <div class="lg-lbls"><span>0</span><span>1</span><span>2</span><span>4</span><span>8</span><span>12</span><span>16</span><span>24</span><span>32</span><span>48</span><span>64</span><span>80-</span></div>
+              <div class="lg-lbls"><span>0</span><span>1</span><span>5</span><span>10</span><span>20</span><span>30</span><span>50</span><span>80-</span></div>
             </div>
             <div class="map-legend" id="mapLegendWind" hidden>
               <div class="lg-t">風速（m/s）</div>
@@ -485,7 +485,7 @@
             <span class="map-time mono" id="mapTime">―</span>
             <input type="range" id="mapRange" min="0" max="0" value="0" step="1" aria-label="時刻">
           </div>
-          <div class="map-attr">地図：国土地理院（淡色地図）／ 雨：RainViewer ／ 風：気象庁モデル（Open-Meteo経由）</div>
+          <div class="map-attr">地図：国土地理院（淡色地図）／ 雨：気象庁（降水ナウキャスト・短時間予報）／ 風：気象庁モデル（Open-Meteo経由）</div>
         </section>
 
         <!-- 釣果記録 -->
@@ -1761,7 +1761,7 @@ function render(){
   mapOnRender(port);
 }
 
-/* ================= 雨・風マップ（地理院淡色地図＋RainViewer＋気象庁モデル粒子） ================= */
+/* ================= 雨・風マップ（地理院淡色地図＋気象庁降水ナウキャスト・短時間予報＋気象庁モデル粒子） ================= */
 var MAP = { mode: "rain", z: 8, fz: 8, cx: null, cy: null, bw: 0, bh: 0, port: null, portName: "", gridC: null,
   rain: null, rainAt: 0, rainPastN: 0, wind: null, windFrames: null, U: null, V: null,
   frames: [], fi: 0, playing: false, timer: null, drag: null, ptrs: {}, pinch: null,
@@ -1807,7 +1807,7 @@ function mapLayout(){
   }
   if (MAP.mode === "rain" && fr && fr.path){
     rainTiles().forEach(function(t){
-      html += '<img class="map-rtile" alt="" draggable="false" src="' + fr.path + '/256/' + t.rz + '/' + t.tx + '/' + t.ty + '/4/1_1.png" style="left:' + t.left + 'px;top:' + t.top + 'px;width:' + t.size + 'px;height:' + t.size + 'px">';
+      html += '<img class="map-rtile" alt="" draggable="false" src="' + fr.path + '/' + t.rz + '/' + t.tx + '/' + t.ty + '.png" style="left:' + t.left + 'px;top:' + t.top + 'px;width:' + t.size + 'px;height:' + t.size + 'px">';
     });
   }
   $("mapTiles").innerHTML = html;
@@ -1849,8 +1849,9 @@ function mapLayout(){
   preloadNext();
 }
 function rainTiles(){
-  /* RainViewerレーダーはズーム7まで。拡大時はz7タイルを引き伸ばして表示する */
-  var rz = Math.min(MAP.z, 7), f = Math.pow(2, MAP.z - rz), size = 256 * f;
+  /* 気象庁タイルは偶数ズームのみ（最大10）。拡大時は近い偶数ズームのタイルを引き伸ばす */
+  var rz = Math.min(MAP.z, 10); if (rz % 2) rz -= 1;
+  var f = Math.pow(2, MAP.z - rz), size = 256 * f;
   var cxr = MAP.cx / f, cyr = MAP.cy / f;
   var rx0 = Math.floor((cxr - MAP.bw / 2 / f) / 256), rx1 = Math.floor((cxr + MAP.bw / 2 / f) / 256);
   var ry0 = Math.floor((cyr - MAP.bh / 2 / f) / 256), ry1 = Math.floor((cyr + MAP.bh / 2 / f) / 256);
@@ -1869,7 +1870,7 @@ function preloadNext(){
   var nf = MAP.frames[MAP.fi + 1]; if (!nf || !nf.path) return;
   rainTiles().forEach(function(t){
     var im = new Image();
-    im.src = nf.path + "/256/" + t.rz + "/" + t.tx + "/" + t.ty + "/4/1_1.png";
+    im.src = nf.path + "/" + t.rz + "/" + t.tx + "/" + t.ty + ".png";
   });
 }
 function buildField(){
@@ -1977,16 +1978,44 @@ function mapPlayToggle(){
 }
 function loadRain(){
   MAP.rainAt = Date.now();
-  fetch("https://api.rainviewer.com/public/weather-maps.json").then(function(r){ return r.json(); }).then(function(d){
-    var host = d.host, frames = [];
-    (d.radar.past || []).forEach(function(f){ frames.push({ t: f.time * 1000, path: host + f.path, fc: false }); });
-    (d.radar.nowcast || []).forEach(function(f){ frames.push({ t: f.time * 1000, path: host + f.path, fc: true }); });
-    MAP.rain = frames; MAP.rainPastN = (d.radar.past || []).length;
-    if (MAP.mode === "rain"){
-      MAP.frames = frames;
-      MAP.fi = Math.max(0, MAP.rainPastN - 1);
-      mapLayout();
+  var JT = function(s){ return Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8), +s.slice(8, 10), +s.slice(10, 12), +s.slice(12, 14)); };
+  var NC = "https://www.jma.go.jp/bosai/jmatile/data/nowc/";
+  var RF = "https://www.jma.go.jp/bosai/jmatile/data/rasrf/";
+  Promise.all([
+    fetch(NC + "targetTimes_N1.json").then(function(r){ return r.json(); }),
+    fetch(NC + "targetTimes_N2.json").then(function(r){ return r.json(); }),
+    fetch(RF + "targetTimes.json").then(function(r){ return r.json(); }).catch(function(){ return null; })
+  ]).then(function(res){
+    var frames = [], n1 = res[0], n2 = res[1], rf = res[2];
+    if (n1 && n1.length){
+      var a = n1[0];
+      frames.push({ t: JT(a.validtime), path: NC + a.basetime + "/none/" + a.validtime + "/surf/hrpns", fc: false });
     }
+    if (n2 && n2.length && frames.length){
+      var bt = n2[0].basetime, t0 = frames[0].t, seen = {};
+      n2.filter(function(e){ return e.basetime === bt; }).map(function(e){ return e.validtime; }).sort().forEach(function(vt){
+        var t = JT(vt);
+        if (t > t0 && !seen[vt]){ seen[vt] = 1; frames.push({ t: t, path: NC + bt + "/none/" + vt + "/surf/hrpns", fc: true }); }
+      });
+    }
+    if (rf && rf.length && frames.length){
+      var last = frames[frames.length - 1].t, pick = {};
+      rf.forEach(function(e){
+        if (!e.elements || e.elements.indexOf("rasrf") < 0) return;
+        var t = JT(e.validtime);
+        if (t <= last) return;
+        var cur = pick[e.validtime];
+        if (!cur || e.basetime > cur.basetime) pick[e.validtime] = e;
+      });
+      Object.keys(pick).sort().forEach(function(vt){
+        var e = pick[vt];
+        frames.push({ t: JT(vt), path: RF + e.basetime + "/" + (e.member || "none") + "/" + vt + "/surf/rasrf", fc: true });
+      });
+    }
+    if (!frames.length) throw new Error("rain");
+    frames.sort(function(x, y){ return x.t - y.t; });
+    MAP.rain = frames; MAP.rainPastN = 1;
+    if (MAP.mode === "rain"){ MAP.frames = frames; MAP.fi = 0; mapLayout(); }
   }).catch(function(){ $("mapMsg").hidden = false; $("mapMsg").textContent = "雨データを取得できませんでした"; });
 }
 function loadWind(c){
