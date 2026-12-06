@@ -99,7 +99,7 @@
       .map-over{position:absolute;inset:0;pointer-events:none;z-index:4}
       .map-me{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 7px rgba(26,115,232,.18),0 1px 5px rgba(0,0,0,.4);z-index:6}
       .map-pin{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--danger);border:2.5px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.4);z-index:5}
-      .map-legend{position:absolute;left:8px;top:8px;z-index:6;background:rgba(18,22,28,.8);border-radius:8px;padding:5px 8px 4px;width:min(88%,400px);pointer-events:none}
+      .map-legend{position:absolute;left:8px;top:8px;z-index:6;background:rgba(18,22,28,.8);border-radius:8px;padding:5px 8px 4px;width:min(calc(100% - 64px),400px);pointer-events:none}
       .map-legend .lg-t{color:#fff;font-size:10px;font-weight:700;margin-bottom:3px}
       .map-legend .lg-bar{height:8px;border-radius:3px}
       .map-legend .lg-bar.rain{background:linear-gradient(90deg,#04e9e7,#019ff4,#0300f4,#02fd02,#01c501,#fefd00,#fec700,#fe9800,#fe0000,#bc0000,#fc00fe)}
@@ -1835,8 +1835,7 @@ function mapLayout(){
       lbl = fr.label;
       var cp = MAP.wind && MAP.wind.pts[40];
       if (cp && cp.cur != null){
-        var atPort = MAP.gridC && Math.abs(MAP.gridC.lat - MAP.port.lat) < 0.01 && Math.abs(MAP.gridC.lng - MAP.port.lng) < 0.01;
-        lbl += " ・ " + (atPort ? "港 " : "中心 ") + cp.cur.toFixed(0) + "m/s " + dirName(cp.curDir);
+        lbl += " ・ " + cp.cur.toFixed(0) + "m/s " + dirName(cp.curDir);
       }
     }
   }
@@ -1942,7 +1941,7 @@ function windAnimStart(){
       var s = sampleWind(p.lat, p.lng);
       if (!s){ spawnParticle(p); return; }
       var a = mScreen(p.lat, p.lng);
-      var k = 0.00013;
+      var k = 0.000065;
       p.lat += s.v * k;
       p.lng += s.u * k / Math.max(0.2, Math.cos(p.lat * Math.PI / 180));
       var b = mScreen(p.lat, p.lng);
