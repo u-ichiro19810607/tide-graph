@@ -81,6 +81,13 @@
       .pt-port{border:1.5px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:9px;font:inherit;font-size:13.5px;font-weight:700;padding:8px 12px;cursor:pointer;min-height:40px}
       .pt-port:hover{border-color:var(--accent);color:var(--accent)}
       .pt-port.sel{background:var(--accent);border-color:var(--accent);color:#fff}
+      .pt-item{display:inline-flex;align-items:stretch}
+      .pt-item .pt-port{border-radius:9px 0 0 9px;border-right:none}
+      .pt-star{border:1.5px solid var(--line);background:var(--surface2);color:var(--ink3);border-radius:0 9px 9px 0;font-size:14px;line-height:1;padding:0 9px;cursor:pointer;min-height:40px}
+      .pt-star.on{color:#e8a812}
+      .pt-favs{padding:12px 12px 2px;border-bottom:1px dashed var(--line)}
+      .pt-favs-hd{font-weight:900;font-size:13px;color:var(--ink2);margin-bottom:8px}
+      .pt-fav-ports{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:10px}
       .chip{border:1.5px solid var(--line);background:var(--surface);color:var(--ink2);border-radius:999px;font:inherit;font-size:12.5px;font-weight:700;padding:5px 12px;cursor:pointer}
       .chip:hover{border-color:var(--accent);color:var(--accent)}
       .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -1251,6 +1258,9 @@ function sunTimes(lat, lng, startMs){
 /* ================= 状態とUI ================= */
 var state = { portIdx: 0, date: fmtDate(new Date()), region: "すべて" };
 (function initPort(){
+  var saved = null;
+  try { saved = localStorage.getItem("tg_port"); } catch (e) {}
+  if (saved) for (var i = 0; i < PORTS.length; i++) if (PORTS[i].name === saved) { state.portIdx = i; return; }
   for (var i = 0; i < PORTS.length; i++) if (PORTS[i].name === "高松") state.portIdx = i;
 })();
 var $ = function(id){ return document.getElementById(id); };
@@ -1258,6 +1268,7 @@ var $ = function(id){ return document.getElementById(id); };
 var openPref = null;
 function selectPort(idx, closeTree){
   state.portIdx = idx;
+  try { localStorage.setItem("tg_port", PORTS[idx].name); } catch (e) {}
   state.region = PORTS[idx].region;
   buildPortTree();
   render();
@@ -1266,6 +1277,21 @@ function selectPort(idx, closeTree){
     $("portTreeBtn").classList.remove("open");
     $("portTreeBtn").setAttribute("aria-expanded", "false");
   }
+}
+/* ---------- お気に入り港（端末内に保存） ---------- */
+function loadFavs(){
+  try {
+    var a = JSON.parse(localStorage.getItem("tg_favs") || "[]");
+    if (!Array.isArray(a)) return [];
+    return a.filter(function(n){ return PORTS.some(function(pp){ return pp.name === n; }); });
+  } catch (e) { return []; }
+}
+function saveFavs(a){ try { localStorage.setItem("tg_favs", JSON.stringify(a)); } catch (e) {} }
+function isFav(name){ return loadFavs().indexOf(name) >= 0; }
+function toggleFav(name){
+  var a = loadFavs(), i = a.indexOf(name);
+  if (i >= 0) a.splice(i, 1); else a.push(name);
+  saveFavs(a);
 }
 function buildPortTree(){
   var cur = PORTS[state.portIdx];
@@ -1277,6 +1303,28 @@ function buildPortTree(){
   if (!box) return;
   box.innerHTML = "";
   if (openPref == null) openPref = cur.pref;
+  var favNames = loadFavs();
+  if (favNames.length){
+    var fwrap = document.createElement("div");
+    fwrap.className = "pt-favs";
+    var fhd = document.createElement("div");
+    fhd.className = "pt-favs-hd";
+    fhd.textContent = "\u2605 お気に入り";
+    var fbody = document.createElement("div");
+    fbody.className = "pt-fav-ports";
+    PORTS.forEach(function(pp, i){
+      if (favNames.indexOf(pp.name) < 0) return;
+      var fb = document.createElement("button");
+      fb.type = "button";
+      fb.className = "pt-port" + (i === state.portIdx ? " sel" : "");
+      fb.textContent = pp.name;
+      fb.addEventListener("click", function(){ selectPort(i, true); });
+      fbody.appendChild(fb);
+    });
+    fwrap.appendChild(fhd);
+    fwrap.appendChild(fbody);
+    box.appendChild(fwrap);
+  }
   PREFS.forEach(function(pf){
     var items = [];
     PORTS.forEach(function(pp, i){ if (pp.pref === pf) items.push({p: pp, i: i}); });
@@ -1292,6 +1340,8 @@ function buildPortTree(){
     body.className = "pt-ports";
     body.hidden = openPref !== pf;
     items.forEach(function(x){
+      var item = document.createElement("span");
+      item.className = "pt-item";
       var b = document.createElement("button");
       b.type = "button";
       b.className = "pt-port" + (x.i === state.portIdx ? " sel" : "");
@@ -1299,7 +1349,16 @@ function buildPortTree(){
       b.setAttribute("role", "treeitem");
       if (x.i === state.portIdx) b.setAttribute("aria-selected", "true");
       b.addEventListener("click", function(){ selectPort(x.i, true); });
-      body.appendChild(b);
+      var st = document.createElement("button");
+      st.type = "button";
+      var fav = isFav(x.p.name);
+      st.className = "pt-star" + (fav ? " on" : "");
+      st.textContent = fav ? "\u2605" : "\u2606";
+      st.setAttribute("aria-label", x.p.name + "のお気に入り切り替え");
+      st.addEventListener("click", function(ev){ ev.stopPropagation(); toggleFav(x.p.name); buildPortTree(); });
+      item.appendChild(b);
+      item.appendChild(st);
+      body.appendChild(item);
     });
     hd.addEventListener("click", function(){
       var willOpen = body.hidden;
@@ -1788,7 +1847,7 @@ function renderCatchList(){
     row.querySelector('[data-act="del"]').addEventListener("click", function(){ askDelete(rec); });
     row.querySelector('[data-act="jump"]').addEventListener("click", function(){
       var idx = PORTS.findIndex(function(pp){ return pp.name === rec.portName; });
-      if (idx >= 0){ state.portIdx = idx; state.region = PORTS[idx].region; openPref = PORTS[idx].pref; buildPortTree(); }
+      if (idx >= 0){ state.portIdx = idx; try { localStorage.setItem("tg_port", PORTS[idx].name); } catch (e) {} state.region = PORTS[idx].region; openPref = PORTS[idx].pref; buildPortTree(); }
       state.date = fmtDate(new Date(rec.time));
       $("dateInp").value = state.date;
       render();
