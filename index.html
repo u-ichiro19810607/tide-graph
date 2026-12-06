@@ -91,7 +91,8 @@
       .map-tab{border:1.5px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:999px;font:inherit;font-size:13.5px;font-weight:700;padding:6px 16px;cursor:pointer;min-height:36px}
       .map-tab.sel{background:var(--accent);border-color:var(--accent);color:#fff}
       .map-time{font-weight:700;font-size:13.5px;color:var(--ink2)}
-      .map-box{position:relative;height:340px;border-radius:12px;overflow:hidden;background:#e8f0f2;touch-action:none;cursor:grab;margin-top:10px}
+      .map-box{position:relative;height:340px;border-radius:12px;overflow:hidden;background:#e9efe9;touch-action:none;cursor:grab;margin-top:10px}
+      .map-view{position:absolute;inset:0;transform-origin:50% 50%}
       .map-tiles img{position:absolute;width:256px;height:256px;user-select:none;-webkit-user-drag:none;pointer-events:none}
       .map-rtile{opacity:.75}
       #mapCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
@@ -460,9 +461,11 @@
             <span class="map-time mono" id="mapTime">―</span>
           </div>
           <div class="map-box" id="mapBox">
-            <div class="map-tiles" id="mapTiles"></div>
-            <canvas id="mapCanvas" hidden></canvas>
-            <div class="map-over" id="mapOver"></div>
+            <div class="map-view" id="mapView">
+              <div class="map-tiles" id="mapTiles"></div>
+              <canvas id="mapCanvas" hidden></canvas>
+              <div class="map-over" id="mapOver"></div>
+            </div>
             <div class="map-legend" id="mapLegendRain">
               <div class="lg-t">降水量（mm/h）</div>
               <div class="lg-bar rain"></div>
@@ -474,8 +477,6 @@
               <div class="lg-lbls"><span>0</span><span>3</span><span>6</span><span>9</span><span>12</span><span>15</span><span>18-</span></div>
             </div>
             <div class="map-ctrl">
-              <button type="button" id="mapZoomIn" aria-label="拡大">＋</button>
-              <button type="button" id="mapZoomOut" aria-label="縮小">－</button>
               <button type="button" id="mapRecenter" aria-label="港に戻す">⌖</button>
             </div>
             <p class="map-msg" id="mapMsg">読み込み中…</p>
@@ -484,7 +485,7 @@
             <button type="button" class="btn sm" id="mapPlay">▶ 再生</button>
             <input type="range" id="mapRange" min="0" max="0" value="0" step="1" aria-label="時刻">
           </div>
-          <div class="map-attr">地図：Esri World Street Map ／ 雨：RainViewer ／ 風：気象庁モデル（Open-Meteo経由）</div>
+          <div class="map-attr">地図：国土地理院（淡色地図）／ 雨：RainViewer ／ 風：気象庁モデル（Open-Meteo経由）</div>
         </section>
 
         <!-- 釣果記録 -->
@@ -1760,10 +1761,11 @@ function render(){
   mapOnRender(port);
 }
 
-/* ================= 雨・風マップ（CARTO地図＋RainViewer＋気象庁モデル粒子） ================= */
-var MAP = { mode: "rain", z: 8, cx: null, cy: null, bw: 0, bh: 0, port: null, portName: "",
+/* ================= 雨・風マップ（地理院淡色地図＋RainViewer＋気象庁モデル粒子） ================= */
+var MAP = { mode: "rain", z: 8, fz: 8, cx: null, cy: null, bw: 0, bh: 0, port: null, portName: "", gridC: null,
   rain: null, rainAt: 0, rainPastN: 0, wind: null, windFrames: null, U: null, V: null,
-  frames: [], fi: 0, playing: false, timer: null, drag: null, parts: [], raf: null, ctx: null, myPos: null };
+  frames: [], fi: 0, playing: false, timer: null, drag: null, ptrs: {}, pinch: null,
+  parts: [], raf: null, ctx: null, myPos: null, updT: null };
 var WOFFS = [-0.8, -0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6, 0.8];
 function windColor(spd){
   return spd >= 18 ? "#b00020" : spd >= 15 ? "#ff2a2a" : spd >= 12 ? "#ff8a00" :
@@ -1777,6 +1779,13 @@ function mWorld(lat, lng, z){
 function mScreen(lat, lng){
   var w = mWorld(lat, lng, MAP.z);
   return { x: w.x - (MAP.cx - MAP.bw / 2), y: w.y - (MAP.cy - MAP.bh / 2) };
+}
+function centerLatLng(){
+  var s = 256 * Math.pow(2, MAP.z);
+  var lng = MAP.cx / s * 360 - 180;
+  var n = Math.PI - 2 * Math.PI * MAP.cy / s;
+  var lat = 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+  return { lat: lat, lng: lng };
 }
 function mapLayout(){
   var box = $("mapBox"); if (!box || !MAP.port) return;
@@ -1793,15 +1802,15 @@ function mapLayout(){
     for (var tx = x0; tx <= x1; tx++){
       var txw = ((tx % n) + n) % n;
       var left = tx * 256 - (MAP.cx - w / 2), top = ty * 256 - (MAP.cy - h / 2);
-      html += '<img alt="" draggable="false" src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/' + MAP.z + '/' + ty + '/' + txw + '" style="left:' + left + 'px;top:' + top + 'px">';
+      html += '<img alt="" draggable="false" src="https://cyberjapandata.gsi.go.jp/xyz/pale/' + MAP.z + '/' + txw + '/' + ty + '.png" style="left:' + left + 'px;top:' + top + 'px">';
       if (MAP.mode === "rain" && fr && fr.path){
         html += '<img class="map-rtile" alt="" draggable="false" src="' + fr.path + '/256/' + MAP.z + '/' + txw + '/' + ty + '/4/1_1.png" style="left:' + left + 'px;top:' + top + 'px">';
       }
     }
   }
   $("mapTiles").innerHTML = html;
-  var pp = mScreen(MAP.port.lat, MAP.port.lng);
   var over = "";
+  var pp = mScreen(MAP.port.lat, MAP.port.lng);
   if (pp.x > -20 && pp.x < w + 20 && pp.y > -20 && pp.y < h + 20)
     over += '<div class="map-pin" style="left:' + pp.x + 'px;top:' + pp.y + 'px"></div>';
   if (MAP.myPos){
@@ -1823,7 +1832,10 @@ function mapLayout(){
     } else {
       lbl = fr.label;
       var cp = MAP.wind && MAP.wind.pts[40];
-      if (cp && cp.cur != null) lbl += " ・ 港 " + cp.cur.toFixed(0) + "m/s " + dirName(cp.curDir);
+      if (cp && cp.cur != null){
+        var atPort = MAP.gridC && Math.abs(MAP.gridC.lat - MAP.port.lat) < 0.01 && Math.abs(MAP.gridC.lng - MAP.port.lng) < 0.01;
+        lbl += " ・ " + (atPort ? "港 " : "中心 ") + cp.cur.toFixed(0) + "m/s " + dirName(cp.curDir);
+      }
     }
   }
   $("mapTime").textContent = lbl;
@@ -1860,8 +1872,8 @@ function buildField(){
   MAP.U = U; MAP.V = V;
 }
 function sampleWind(lat, lng){
-  if (!MAP.U || !MAP.port) return null;
-  var fx = (lng - (MAP.port.lng - 0.8)) / 0.2, fy = (lat - (MAP.port.lat - 0.8)) / 0.2;
+  if (!MAP.U || !MAP.gridC) return null;
+  var fx = (lng - (MAP.gridC.lng - 0.8)) / 0.2, fy = (lat - (MAP.gridC.lat - 0.8)) / 0.2;
   if (fx < -0.5 || fx > 8.5 || fy < -0.5 || fy > 8.5) return null;
   fx = Math.max(0, Math.min(7.999, fx)); fy = Math.max(0, Math.min(7.999, fy));
   var ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
@@ -1873,22 +1885,27 @@ function sampleWind(lat, lng){
   return { u: u, v: v, spd: Math.sqrt(u * u + v * v) };
 }
 function spawnParticle(p){
-  p.lat = MAP.port.lat - 0.8 + Math.random() * 1.6;
-  p.lng = MAP.port.lng - 0.8 + Math.random() * 1.6;
+  p.lat = MAP.gridC.lat - 0.8 + Math.random() * 1.6;
+  p.lng = MAP.gridC.lng - 0.8 + Math.random() * 1.6;
   p.age = 0; p.max = 40 + Math.random() * 60;
   return p;
+}
+function seedParticles(){
+  MAP.parts = [];
+  if (!MAP.gridC) return;
+  for (var i = 0; i < 300; i++){ var p = spawnParticle({}); p.age = Math.random() * p.max; MAP.parts.push(p); }
 }
 function windAnimStart(){
   if (MAP.raf || !MAP.wind) return;
   var cv = $("mapCanvas");
   if (!cv || !cv.getContext) return;
   MAP.ctx = cv.getContext("2d");
-  if (!MAP.parts.length){ MAP.parts = []; for (var i = 0; i < 300; i++){ var p = spawnParticle({}); p.age = Math.random() * p.max; MAP.parts.push(p); } }
+  if (!MAP.parts.length) seedParticles();
   var step = function(){
     if (MAP.mode !== "wind" || !MAP.U){ MAP.raf = null; return; }
     var ctx = MAP.ctx;
     ctx.globalCompositeOperation = "destination-out";
-    ctx.fillStyle = "rgba(0,0,0,0.10)";
+    ctx.fillStyle = "rgba(0,0,0,0.075)";
     ctx.fillRect(0, 0, MAP.bw, MAP.bh);
     ctx.globalCompositeOperation = "source-over";
     ctx.lineCap = "round";
@@ -1896,7 +1913,7 @@ function windAnimStart(){
       var s = sampleWind(p.lat, p.lng);
       if (!s){ spawnParticle(p); return; }
       var a = mScreen(p.lat, p.lng);
-      var k = 0.00055;
+      var k = 0.00026;
       p.lat += s.v * k;
       p.lng += s.u * k / Math.max(0.2, Math.cos(p.lat * Math.PI / 180));
       var b = mScreen(p.lat, p.lng);
@@ -1944,11 +1961,10 @@ function loadRain(){
     }
   }).catch(function(){ $("mapMsg").hidden = false; $("mapMsg").textContent = "雨データを取得できませんでした"; });
 }
-function loadWind(){
-  var port = MAP.port; if (!port) return;
-  MAP.wind = null; MAP.U = null; MAP.parts = [];
+function loadWind(c){
+  if (!c){ if (!MAP.port) return; c = { lat: MAP.port.lat, lng: MAP.port.lng }; }
   var pts = [];
-  WOFFS.forEach(function(da){ WOFFS.forEach(function(dn){ pts.push({ lat: +(port.lat + da).toFixed(3), lng: +(port.lng + dn).toFixed(3) }); }); });
+  WOFFS.forEach(function(da){ WOFFS.forEach(function(dn){ pts.push({ lat: +(c.lat + da).toFixed(3), lng: +(c.lng + dn).toFixed(3) }); }); });
   var url = "https://api.open-meteo.com/v1/jma?latitude=" + pts.map(function(p){ return p.lat; }).join(",") +
     "&longitude=" + pts.map(function(p){ return p.lng; }).join(",") +
     "&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&timezone=Asia%2FTokyo&forecast_days=3";
@@ -1969,10 +1985,20 @@ function loadWind(){
         spd: idxs.map(function(k){ return res[i].hourly.wind_speed_10m[k]; }),
         dir: idxs.map(function(k){ return res[i].hourly.wind_direction_10m[k]; }) };
     });
+    MAP.gridC = c;
     MAP.wind = { pts: wpts };
     MAP.windFrames = frames;
+    seedParticles();
     if (MAP.mode === "wind"){ MAP.frames = frames; MAP.fi = 0; buildField(); mapLayout(); windAnimStart(); }
   }).catch(function(){ if (MAP.mode === "wind"){ $("mapMsg").hidden = false; $("mapMsg").textContent = "風データを取得できませんでした"; } });
+}
+function scheduleDataUpdate(){
+  if (MAP.updT) clearTimeout(MAP.updT);
+  MAP.updT = setTimeout(function(){
+    if (MAP.cx == null) return;
+    var c = centerLatLng();
+    if (!MAP.gridC || Math.abs(c.lat - MAP.gridC.lat) > 0.35 || Math.abs(c.lng - MAP.gridC.lng) > 0.35) loadWind(c);
+  }, 700);
 }
 function mapSetMode(mode){
   if (mode === MAP.mode) return;
@@ -1990,15 +2016,12 @@ function mapSetMode(mode){
   }
   mapLayout();
 }
-function mapZoom(nz){
+function mapZoomTo(nz){
   nz = Math.max(6, Math.min(11, nz));
   if (nz === MAP.z || MAP.cx == null) return;
-  var s = 256 * Math.pow(2, MAP.z);
-  var lng = MAP.cx / s * 360 - 180;
-  var n2 = Math.PI - 2 * Math.PI * MAP.cy / s;
-  var lat = 180 / Math.PI * Math.atan(0.5 * (Math.exp(n2) - Math.exp(-n2)));
-  MAP.z = nz;
-  var c = mWorld(lat, lng, nz); MAP.cx = c.x; MAP.cy = c.y;
+  var c = centerLatLng();
+  MAP.z = nz; MAP.fz = nz;
+  var w = mWorld(c.lat, c.lng, nz); MAP.cx = w.x; MAP.cy = w.y;
   if (MAP.ctx) MAP.ctx.clearRect(0, 0, MAP.bw, MAP.bh);
   mapLayout();
 }
@@ -2012,23 +2035,64 @@ function mapOnRender(port){
     $("mapTabWind").addEventListener("click", function(){ mapSetMode("wind"); });
     $("mapPlay").addEventListener("click", mapPlayToggle);
     $("mapRange").addEventListener("input", function(){ mapSetFrame(+this.value); });
-    $("mapZoomIn").addEventListener("click", function(){ mapZoom(MAP.z + 1); });
-    $("mapZoomOut").addEventListener("click", function(){ mapZoom(MAP.z - 1); });
-    $("mapRecenter").addEventListener("click", function(){ MAP.cx = null; if (MAP.ctx) MAP.ctx.clearRect(0, 0, MAP.bw, MAP.bh); mapLayout(); });
+    $("mapRecenter").addEventListener("click", function(){
+      MAP.cx = null;
+      if (MAP.ctx) MAP.ctx.clearRect(0, 0, MAP.bw, MAP.bh);
+      mapLayout(); scheduleDataUpdate();
+    });
     var box = $("mapBox");
     box.addEventListener("pointerdown", function(e){
       if (e.target.closest(".map-ctrl")) return;
-      MAP.drag = { x: e.clientX, y: e.clientY, cx: MAP.cx, cy: MAP.cy };
-      box.setPointerCapture(e.pointerId);
+      try { box.setPointerCapture(e.pointerId); } catch (err) {}
+      MAP.ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var ids = Object.keys(MAP.ptrs);
+      if (ids.length === 2){
+        MAP.drag = null;
+        var a = MAP.ptrs[ids[0]], b = MAP.ptrs[ids[1]];
+        MAP.pinch = { d0: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)) };
+      } else if (ids.length === 1){
+        MAP.drag = { x: e.clientX, y: e.clientY, cx: MAP.cx, cy: MAP.cy };
+      }
     });
     box.addEventListener("pointermove", function(e){
-      if (!MAP.drag) return;
-      MAP.cx = MAP.drag.cx - (e.clientX - MAP.drag.x);
-      MAP.cy = MAP.drag.cy - (e.clientY - MAP.drag.y);
-      mapLayout();
+      if (!(e.pointerId in MAP.ptrs)) return;
+      MAP.ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var ids = Object.keys(MAP.ptrs);
+      if (MAP.pinch && ids.length === 2){
+        var a = MAP.ptrs[ids[0]], b = MAP.ptrs[ids[1]];
+        var d = Math.hypot(a.x - b.x, a.y - b.y);
+        MAP.fz = Math.max(6, Math.min(11, MAP.z + Math.log(d / MAP.pinch.d0) / Math.log(2)));
+        $("mapView").style.transform = "scale(" + Math.pow(2, MAP.fz - MAP.z) + ")";
+      } else if (MAP.drag && ids.length === 1){
+        MAP.cx = MAP.drag.cx - (e.clientX - MAP.drag.x);
+        MAP.cy = MAP.drag.cy - (e.clientY - MAP.drag.y);
+        mapLayout();
+      }
     });
-    box.addEventListener("pointerup", function(){ MAP.drag = null; });
-    box.addEventListener("pointercancel", function(){ MAP.drag = null; });
+    function ptrEnd(e){
+      delete MAP.ptrs[e.pointerId];
+      var ids = Object.keys(MAP.ptrs);
+      if (MAP.pinch && ids.length < 2){
+        $("mapView").style.transform = "";
+        MAP.pinch = null;
+        var nz = Math.round(MAP.fz);
+        if (nz !== MAP.z) mapZoomTo(nz); else MAP.fz = MAP.z;
+        scheduleDataUpdate();
+      }
+      if (ids.length === 1){
+        var p = MAP.ptrs[ids[0]];
+        MAP.drag = { x: p.x, y: p.y, cx: MAP.cx, cy: MAP.cy };
+      } else if (ids.length === 0){
+        if (MAP.drag){ MAP.drag = null; scheduleDataUpdate(); }
+      }
+    }
+    box.addEventListener("pointerup", ptrEnd);
+    box.addEventListener("pointercancel", ptrEnd);
+    box.addEventListener("wheel", function(e){
+      e.preventDefault();
+      mapZoomTo(MAP.z + (e.deltaY < 0 ? 1 : -1));
+      scheduleDataUpdate();
+    }, { passive: false });
     window.addEventListener("resize", function(){ mapLayout(); });
     if (navigator.geolocation){
       navigator.geolocation.watchPosition(function(pos){
@@ -2039,7 +2103,7 @@ function mapOnRender(port){
     loadRain();
     loadWind();
   }
-  if (changed && MAP.cx != null){ MAP.cx = null; windAnimStop(); MAP.parts = []; loadWind(); }
+  if (changed && MAP.cx != null){ MAP.cx = null; MAP.gridC = null; windAnimStop(); MAP.parts = []; loadWind(); }
   mapLayout();
 }
 
