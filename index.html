@@ -1803,10 +1803,12 @@ function mapLayout(){
       var txw = ((tx % n) + n) % n;
       var left = tx * 256 - (MAP.cx - w / 2), top = ty * 256 - (MAP.cy - h / 2);
       html += '<img alt="" draggable="false" src="https://cyberjapandata.gsi.go.jp/xyz/pale/' + MAP.z + '/' + txw + '/' + ty + '.png" style="left:' + left + 'px;top:' + top + 'px">';
-      if (MAP.mode === "rain" && fr && fr.path){
-        html += '<img class="map-rtile" alt="" draggable="false" src="' + fr.path + '/256/' + MAP.z + '/' + txw + '/' + ty + '/4/1_1.png" style="left:' + left + 'px;top:' + top + 'px">';
-      }
     }
+  }
+  if (MAP.mode === "rain" && fr && fr.path){
+    rainTiles().forEach(function(t){
+      html += '<img class="map-rtile" alt="" draggable="false" src="' + fr.path + '/256/' + t.rz + '/' + t.tx + '/' + t.ty + '/4/1_1.png" style="left:' + t.left + 'px;top:' + t.top + 'px;width:' + t.size + 'px;height:' + t.size + 'px">';
+    });
   }
   $("mapTiles").innerHTML = html;
   var over = "";
@@ -1845,19 +1847,31 @@ function mapLayout(){
   var has = (MAP.mode === "rain" && MAP.rain) || (MAP.mode === "wind" && MAP.wind);
   $("mapMsg").hidden = !!has;
   if (!has) $("mapMsg").textContent = "読み込み中…";
-  preloadNext(x0, x1, y0, y1);
+  preloadNext();
 }
-function preloadNext(x0, x1, y0, y1){
-  if (MAP.mode !== "rain" || !MAP.rain) return;
-  var nf = MAP.frames[MAP.fi + 1]; if (!nf || !nf.path) return;
-  var n = Math.pow(2, MAP.z);
-  for (var ty = y0; ty <= y1; ty++){
+function rainTiles(){
+  /* RainViewerレーダーはズーム7まで。拡大時はz7タイルを引き伸ばして表示する */
+  var rz = Math.min(MAP.z, 7), f = Math.pow(2, MAP.z - rz), size = 256 * f;
+  var cxr = MAP.cx / f, cyr = MAP.cy / f;
+  var rx0 = Math.floor((cxr - MAP.bw / 2 / f) / 256), rx1 = Math.floor((cxr + MAP.bw / 2 / f) / 256);
+  var ry0 = Math.floor((cyr - MAP.bh / 2 / f) / 256), ry1 = Math.floor((cyr + MAP.bh / 2 / f) / 256);
+  var n = Math.pow(2, rz), out = [];
+  for (var ty = ry0; ty <= ry1; ty++){
     if (ty < 0 || ty >= n) continue;
-    for (var tx = x0; tx <= x1; tx++){
-      var im = new Image();
-      im.src = nf.path + "/256/" + MAP.z + "/" + (((tx % n) + n) % n) + "/" + ty + "/4/1_1.png";
+    for (var tx = rx0; tx <= rx1; tx++){
+      out.push({ rz: rz, tx: ((tx % n) + n) % n, ty: ty,
+        left: tx * size - (MAP.cx - MAP.bw / 2), top: ty * size - (MAP.cy - MAP.bh / 2), size: size });
     }
   }
+  return out;
+}
+function preloadNext(){
+  if (MAP.mode !== "rain" || !MAP.rain) return;
+  var nf = MAP.frames[MAP.fi + 1]; if (!nf || !nf.path) return;
+  rainTiles().forEach(function(t){
+    var im = new Image();
+    im.src = nf.path + "/256/" + t.rz + "/" + t.tx + "/" + t.ty + "/4/1_1.png";
+  });
 }
 function buildField(){
   if (!MAP.wind) return;
