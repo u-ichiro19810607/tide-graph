@@ -90,7 +90,7 @@
       .map-tabs{display:inline-flex;gap:6px}
       .map-tab{border:1.5px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:999px;font:inherit;font-size:13.5px;font-weight:700;padding:6px 16px;cursor:pointer;min-height:36px}
       .map-tab.sel{background:var(--accent);border-color:var(--accent);color:#fff}
-      .map-time{font-weight:700;font-size:13.5px;color:var(--ink2);white-space:nowrap}
+      .map-time{font-weight:700;font-size:15px;color:var(--ink2);white-space:nowrap}
       .map-box{position:relative;height:340px;border-radius:12px;overflow:hidden;background:#e9efe9;touch-action:none;cursor:grab;margin-top:10px}
       .map-view{position:absolute;inset:0;transform-origin:50% 50%}
       .map-tiles img{position:absolute;width:256px;height:256px;user-select:none;-webkit-user-drag:none;pointer-events:none}
@@ -476,7 +476,7 @@
               <div class="lg-lbls"><span>0</span><span>3</span><span>6</span><span>9</span><span>12</span><span>15</span><span>18-</span></div>
             </div>
             <div class="map-ctrl">
-              <button type="button" id="mapRecenter" aria-label="港に戻す">⌖</button>
+              <button type="button" id="mapRecenter" aria-label="現在地へ移動">⌖</button>
             </div>
             <p class="map-msg" id="mapMsg">読み込み中…</p>
           </div>
@@ -1979,9 +1979,10 @@ function loadRain(){
   MAP.rainAt = Date.now();
   fetch("https://api.rainviewer.com/public/weather-maps.json").then(function(r){ return r.json(); }).then(function(d){
     var host = d.host, frames = [];
-    (d.radar.past || []).forEach(function(f){ frames.push({ t: f.time * 1000, path: host + f.path, fc: false }); });
+    var past = d.radar.past || [];
+    if (past.length){ var lp = past[past.length - 1]; frames.push({ t: lp.time * 1000, path: host + lp.path, fc: false }); }
     (d.radar.nowcast || []).forEach(function(f){ frames.push({ t: f.time * 1000, path: host + f.path, fc: true }); });
-    MAP.rain = frames; MAP.rainPastN = (d.radar.past || []).length;
+    MAP.rain = frames; MAP.rainPastN = frames.length ? 1 : 0;
     if (MAP.mode === "rain"){
       MAP.frames = frames;
       MAP.fi = Math.max(0, MAP.rainPastN - 1);
@@ -2064,9 +2065,23 @@ function mapOnRender(port){
     $("mapPlay").addEventListener("click", mapPlayToggle);
     $("mapRange").addEventListener("input", function(){ mapSetFrame(+this.value); });
     $("mapRecenter").addEventListener("click", function(){
-      MAP.cx = null;
-      if (MAP.ctx) MAP.ctx.clearRect(0, 0, MAP.bw, MAP.bh);
-      mapLayout(); scheduleDataUpdate();
+      var goMy = function(p){
+        var w = mWorld(p.lat, p.lng, MAP.z); MAP.cx = w.x; MAP.cy = w.y;
+        if (MAP.ctx) MAP.ctx.clearRect(0, 0, MAP.bw, MAP.bh);
+        mapLayout(); scheduleDataUpdate();
+      };
+      var goPort = function(){
+        MAP.cx = null;
+        if (MAP.ctx) MAP.ctx.clearRect(0, 0, MAP.bw, MAP.bh);
+        mapLayout(); scheduleDataUpdate();
+      };
+      if (MAP.myPos) goMy(MAP.myPos);
+      else if (navigator.geolocation){
+        navigator.geolocation.getCurrentPosition(function(pos){
+          MAP.myPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          goMy(MAP.myPos);
+        }, goPort, { enableHighAccuracy: false, maximumAge: 60000, timeout: 10000 });
+      } else goPort();
     });
     var box = $("mapBox");
     box.addEventListener("pointerdown", function(e){
