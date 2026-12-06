@@ -1,6 +1,6 @@
 // Tide Graph PWA service worker
 // Bump VERSION when index.html / icons change, so users get the new shell.
-const VERSION = "tide-graph-v21";
+const VERSION = "tide-graph-v22";
 const SHELL = [
   "./",
   "./index.html",

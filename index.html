@@ -1762,7 +1762,7 @@ function render(){
 }
 
 /* ================= 雨・風マップ（地理院淡色地図＋気象庁降水ナウキャスト・短時間予報＋気象庁モデル粒子） ================= */
-var MAP = { mode: "rain", z: 8, fz: 8, cx: null, cy: null, bw: 0, bh: 0, port: null, portName: "", gridC: null,
+var MAP = { mode: "rain", z: 8, fz: 8, cx: null, cy: null, bw: 0, bh: 0, port: null, portName: "", gridC: null, gridHalf: 0.8, gridStep: 0.2,
   rain: null, rainAt: 0, rainPastN: 0, wind: null, windFrames: null, U: null, V: null,
   frames: [], fi: 0, playing: false, timer: null, drag: null, ptrs: {}, pinch: null,
   parts: [], raf: null, ctx: null, myPos: null, updT: null };
@@ -1887,7 +1887,7 @@ function buildField(){
 }
 function sampleWind(lat, lng){
   if (!MAP.U || !MAP.gridC) return null;
-  var fx = (lng - (MAP.gridC.lng - 0.8)) / 0.2, fy = (lat - (MAP.gridC.lat - 0.8)) / 0.2;
+  var fx = (lng - (MAP.gridC.lng - MAP.gridHalf)) / MAP.gridStep, fy = (lat - (MAP.gridC.lat - MAP.gridHalf)) / MAP.gridStep;
   if (fx < -0.5 || fx > 8.5 || fy < -0.5 || fy > 8.5) return null;
   fx = Math.max(0, Math.min(7.999, fx)); fy = Math.max(0, Math.min(7.999, fy));
   var ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
@@ -1905,8 +1905,8 @@ function mLatLng(x, y){
   return { lat: 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n))), lng: lng };
 }
 function spawnParticle(p){
-  var la0 = MAP.gridC.lat - 0.8, la1 = MAP.gridC.lat + 0.8;
-  var ln0 = MAP.gridC.lng - 0.8, ln1 = MAP.gridC.lng + 0.8;
+  var la0 = MAP.gridC.lat - MAP.gridHalf, la1 = MAP.gridC.lat + MAP.gridHalf;
+  var ln0 = MAP.gridC.lng - MAP.gridHalf, ln1 = MAP.gridC.lng + MAP.gridHalf;
   if (MAP.cx != null && MAP.bw){
     var tl = mLatLng(MAP.cx - MAP.bw / 2, MAP.cy - MAP.bh / 2);
     var br = mLatLng(MAP.cx + MAP.bw / 2, MAP.cy + MAP.bh / 2);
@@ -1922,7 +1922,8 @@ function spawnParticle(p){
 function seedParticles(){
   MAP.parts = [];
   if (!MAP.gridC) return;
-  for (var i = 0; i < 800; i++){ var p = spawnParticle({}); p.age = Math.random() * p.max; MAP.parts.push(p); }
+  var n = Math.round(Math.min(2400, Math.max(800, 800 * (MAP.gridHalf / 0.8))));
+  for (var i = 0; i < n; i++){ var p = spawnParticle({}); p.age = Math.random() * p.max; MAP.parts.push(p); }
 }
 function windAnimStart(){
   if (MAP.raf || !MAP.wind) return;
@@ -2018,10 +2019,23 @@ function loadRain(){
     if (MAP.mode === "rain"){ MAP.frames = frames; MAP.fi = 0; mapLayout(); }
   }).catch(function(){ $("mapMsg").hidden = false; $("mapMsg").textContent = "雨データを取得できませんでした"; });
 }
+function viewHalf(){
+  if (MAP.cx == null || !MAP.bw) return 0.8;
+  var tl = mLatLng(MAP.cx - MAP.bw / 2, MAP.cy - MAP.bh / 2);
+  var br = mLatLng(MAP.cx + MAP.bw / 2, MAP.cy + MAP.bh / 2);
+  return Math.max(Math.abs(tl.lat - br.lat), Math.abs(br.lng - tl.lng)) / 2;
+}
+function gridHalfForView(){
+  return Math.max(0.8, Math.min(6.0, viewHalf() * 1.2));
+}
 function loadWind(c){
   if (!c){ if (!MAP.port) return; c = { lat: MAP.port.lat, lng: MAP.port.lng }; }
+  var half = gridHalfForView(), step = half / 4, offs = [];
+  for (var oi = -4; oi <= 4; oi++) offs.push(+(oi * step).toFixed(3));
   var pts = [];
-  WOFFS.forEach(function(da){ WOFFS.forEach(function(dn){ pts.push({ lat: +(c.lat + da).toFixed(3), lng: +(c.lng + dn).toFixed(3) }); }); });
+  offs.forEach(function(da){ offs.forEach(function(dn){
+    pts.push({ lat: Math.max(23, Math.min(46.5, +(c.lat + da).toFixed(3))), lng: Math.max(121, Math.min(149.5, +(c.lng + dn).toFixed(3))) });
+  }); });
   var url = "https://api.open-meteo.com/v1/jma?latitude=" + pts.map(function(p){ return p.lat; }).join(",") +
     "&longitude=" + pts.map(function(p){ return p.lng; }).join(",") +
     "&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&timezone=Asia%2FTokyo&forecast_days=3";
@@ -2043,6 +2057,7 @@ function loadWind(c){
         dir: idxs.map(function(k){ return res[i].hourly.wind_direction_10m[k]; }) };
     });
     MAP.gridC = c;
+    MAP.gridHalf = half; MAP.gridStep = step;
     MAP.wind = { pts: wpts };
     MAP.windFrames = frames;
     seedParticles();
@@ -2054,7 +2069,7 @@ function scheduleDataUpdate(){
   MAP.updT = setTimeout(function(){
     if (MAP.cx == null) return;
     var c = centerLatLng();
-    if (!MAP.gridC || Math.abs(c.lat - MAP.gridC.lat) > 0.35 || Math.abs(c.lng - MAP.gridC.lng) > 0.35) loadWind(c);
+    if (!MAP.gridC || Math.abs(c.lat - MAP.gridC.lat) > 0.35 || Math.abs(c.lng - MAP.gridC.lng) > 0.35 || Math.abs(gridHalfForView() - MAP.gridHalf) > 0.3) loadWind(c);
   }, 700);
 }
 function mapSetMode(mode){
