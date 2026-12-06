@@ -1,0 +1,2079 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <title>タイドグラフ</title>
+    <meta name="theme-color" content="#084e77" />
+    <meta name="description" content="全国538港対応の潮汐アプリ。潮位グラフと天気・風・波を1画面で確認できます。" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="タイドグラフ" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet" />
+    <style>
+      :root{
+        --bg:#e9f1f4; --surface:#ffffff; --surface2:#f3f8fa; --ink:#0e2231; --ink2:#47606f; --ink3:#7d95a3;
+        --line:#d5e2e8; --accent:#0a6ea8; --accent-deep:#084e77; --accent-soft:#dceef7;
+        --sun:#e07f13; --moon:#5b7fa6; --good:#0e8a5f; --mid:#c9930a; --low:#b0563a;
+        --danger:#c2402e; --shadow:0 1px 3px rgba(10,50,75,.10),0 8px 24px rgba(10,50,75,.06);
+        color-scheme:light;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#08141d; --surface:#0f2231; --surface2:#132b3e; --ink:#e9f3f7; --ink2:#a9c0cd; --ink3:#6f8b9b;
+          --line:#1f3a4d; --accent:#3aa3dd; --accent-deep:#7cc3ec; --accent-soft:#17394f;
+          --sun:#f0a13c; --moon:#9db8d6; --good:#3cb98a; --mid:#e0b83e; --low:#d07a5c;
+          --danger:#e0684f; --shadow:0 1px 3px rgba(0,0,0,.35),0 8px 24px rgba(0,0,0,.25);
+          color-scheme:dark;
+        }
+      }
+      *{box-sizing:border-box}
+      html{-webkit-text-size-adjust:100%}
+      body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans JP",system-ui,-apple-system,"Hiragino Kaku Gothic ProN",sans-serif;font-size:15px;line-height:1.55}
+      .mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+      .wrap{max-width:1180px;margin:0 auto;padding:14px 14px 40px}
+      /* ---------- control bar ---------- */
+      .controls{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+      .ctl{display:flex;flex-direction:column;gap:4px;min-width:0}
+      .ctl label{font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--ink2)}
+      .ctl.grow{flex:1 1 240px}
+      select,input[type="date"],input[type="search"]{appearance:none;-webkit-appearance:none;background:var(--surface2);border:1.5px solid var(--line);border-radius:10px;color:var(--ink);font:inherit;font-weight:700;padding:10px 34px 10px 12px;width:100%;min-height:46px}
+      select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2347606f' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+      input[type="date"]{padding-right:12px}
+      input[type="search"]{padding-right:12px;font-weight:500}
+      input[type="search"]::placeholder{color:var(--ink3);font-weight:500}
+      select:focus,input[type="date"]:focus,input[type="search"]:focus{outline:2px solid var(--accent);outline-offset:1px}
+      .port-tools{display:flex;gap:8px;flex-wrap:wrap}
+      .port-tools .search-wrap{flex:1 1 150px;min-width:140px}
+      .port-tools .sel-wrap{flex:2 1 220px;min-width:180px}
+      .port-count{font-size:11.5px;color:var(--ink3);font-weight:500;letter-spacing:0;text-transform:none}
+      .datebtns{display:flex;gap:6px}
+      .btn{border:1.5px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:10px;font:inherit;font-weight:700;padding:0 14px;min-height:46px;cursor:pointer;white-space:nowrap}
+      .btn:hover{border-color:var(--accent);color:var(--accent)}
+      .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+      .btn.primary:hover{background:var(--accent-deep);color:#fff}
+      .regions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+      .port-tree-btn{display:flex;align-items:center;gap:8px;width:100%;min-height:46px;background:var(--surface2);border:1.5px solid var(--line);border-radius:10px;color:var(--ink);font:inherit;font-weight:700;padding:10px 12px;cursor:pointer;text-align:left}
+      .port-tree-btn:hover{border-color:var(--accent)}
+      .port-tree-btn .pt-cur{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .port-tree-btn .pt-cur small{color:var(--ink2);font-weight:500;font-size:12.5px;margin-right:8px}
+      .port-tree-btn .pt-chev{color:var(--ink2);font-size:14px;flex:none;transition:transform .15s}
+      .port-tree-btn.open .pt-chev{transform:rotate(180deg)}
+      .port-tree{margin-top:8px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);max-height:62vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+      .pt-pref{border-bottom:1px solid var(--line)}
+      .pt-pref:last-child{border-bottom:none}
+      .pt-pref-hd{display:flex;align-items:center;gap:8px;width:100%;background:none;border:none;color:var(--ink);font:inherit;font-weight:900;font-size:15px;padding:12px 14px;cursor:pointer;text-align:left;min-height:48px}
+      .pt-pref-hd .pt-cnt{margin-left:auto;font-size:12px;font-weight:700;color:var(--ink3)}
+      .pt-pref-hd .pt-chev{color:var(--ink2);font-size:13px;transition:transform .15s}
+      .pt-pref-hd.open .pt-chev{transform:rotate(180deg)}
+      .pt-pref-hd.has-sel{color:var(--accent-deep)}
+      @media (prefers-color-scheme: dark){.pt-pref-hd.has-sel{color:var(--accent)}}
+      .pt-ports{display:flex;flex-wrap:wrap;gap:6px;padding:2px 12px 14px}
+      .pt-ports[hidden]{display:none}
+      .pt-port{border:1.5px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:9px;font:inherit;font-size:13.5px;font-weight:700;padding:8px 12px;cursor:pointer;min-height:40px}
+      .pt-port:hover{border-color:var(--accent);color:var(--accent)}
+      .pt-port.sel{background:var(--accent);border-color:var(--accent);color:#fff}
+      .chip{border:1.5px solid var(--line);background:var(--surface);color:var(--ink2);border-radius:999px;font:inherit;font-size:12.5px;font-weight:700;padding:5px 12px;cursor:pointer}
+      .chip:hover{border-color:var(--accent);color:var(--accent)}
+      .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+      /* ---------- summary strip ---------- */
+      .summary{margin-top:12px;background:linear-gradient(120deg,var(--accent-deep),var(--accent));border-radius:14px;color:#fff;padding:16px 18px;display:flex;flex-wrap:wrap;gap:8px 28px;align-items:center;box-shadow:var(--shadow)}
+      @media (prefers-color-scheme: dark){.summary{background:#0d4a70}}
+      .summary .port{font-size:22px;font-weight:900;line-height:1.2}
+      .summary .date{opacity:.85;font-size:13px;font-weight:500}
+      .badge{display:inline-block;background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.45);border-radius:8px;padding:2px 10px;font-weight:900;font-size:14px}
+      .sum-item{display:flex;flex-direction:column}
+      .sum-item .k{font-size:11px;opacity:.8;font-weight:700;letter-spacing:.06em}
+      .sum-item .v{font-size:19px;font-weight:900;line-height:1.25}
+      .sum-item .v small{font-size:12px;font-weight:700;opacity:.85}
+      /* ---------- cards & grid ---------- */
+      .grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-top:12px}
+      .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:16px;min-width:0}
+      .card.wide{grid-column:1/-1}
+      .card h2{margin:0 0 10px;font-size:14px;font-weight:900;letter-spacing:.04em;display:flex;align-items:center;gap:8px}
+      .card h2 .sub{margin-left:auto;font-size:11.5px;color:var(--ink3);font-weight:500;letter-spacing:0}
+      .card h2 svg{flex:none}
+      @media (max-width:900px){.grid{grid-template-columns:1fr 1fr}}
+      @media (max-width:600px){.grid{grid-template-columns:1fr}.summary{gap:10px 18px;padding:16px}.summary .port{font-size:24px}.sum-item .v{font-size:22px}.sum-item .k{font-size:12px}.badge{font-size:16px;padding:4px 12px}}
+      /* wind integrated under graph */
+      .graph-wind{margin-top:10px;border-top:2px solid var(--line);padding-top:10px}
+      .gw-head{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin-bottom:8px}
+      .gw-head .gw-title{font-size:14px;font-weight:900;letter-spacing:.03em}
+      .gw-head .gw-now{font-size:15px;font-weight:700;color:var(--ink2)}
+      .gw-head .gw-now b{font-size:20px;color:var(--ink)}
+      .gw-row{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+      .gw-cell{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:8px 2px 7px;text-align:center;min-width:0}
+      .gw-cell .gt{font-size:12px;font-weight:700;color:var(--ink2)}
+      .gw-cell .ga{font-size:18px;line-height:1.1;color:var(--accent);display:block}
+      .gw-cell .gv{font-size:20px;font-weight:900;line-height:1.15}
+      .gw-cell .gv small{font-size:11px;font-weight:700;color:var(--ink2)}
+      .gw-cell .gd{font-size:11px;color:var(--ink2);font-weight:700;white-space:nowrap}
+      .gw-cell.warn{background:#fdf3d0;border-color:#e3c34a}
+      .gw-cell.danger{background:#fde3dc;border-color:#d96a52}
+      @media (prefers-color-scheme:dark){.gw-cell.warn{background:#3d3410;border-color:#8a7520}.gw-cell.danger{background:#40201a;border-color:#8a4030}}
+      .gw-cell.now{outline:2px solid var(--accent);outline-offset:-1px}
+      .gw-bars{display:flex;align-items:flex-end;gap:2px;height:86px;margin-top:10px}
+      .gw-bars .wc .wv{font-size:11px}
+      .gw-bars .wc .hl{font-size:11px}
+      .gw-note{font-size:12.5px;color:var(--ink2);margin-top:6px}
+      .gw-loading{font-size:14px;color:var(--ink2);padding:8px 0}
+      @media (max-width:600px){
+        .gw-row{grid-template-columns:repeat(4,1fr);gap:6px}
+        .gw-cell .gv{font-size:22px}
+        .gw-cell .gt{font-size:13px}
+        .gw-cell .gd{font-size:12px}
+        .gw-bars .wc .wv{font-size:10px}
+        body{font-size:16px}
+        .wrap{padding:10px 10px 36px}
+        .card{padding:14px 12px}
+        .card h2{font-size:15px}
+        .legend{font-size:13px;gap:8px 14px}
+        .note{font-size:13px}
+        .tip{font-size:15px;padding:6px 12px}
+        .kv .k{font-size:14px}.kv .v{font-size:17px}
+        .wx-h .w{font-size:16px}.wx-h .t{font-size:12px}.wx-h .d{font-size:11.5px}
+      }
+      /* graph */
+      .graphbox{position:relative}
+      svg.graph{width:100%;height:auto;display:block}
+      .tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:8px;padding:4px 9px;font-size:12px;font-weight:700;transform:translate(-50%,-130%);white-space:nowrap;opacity:0;transition:opacity .12s;z-index:3}
+      .tip.show{opacity:1}
+      .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--ink2);margin-top:8px}
+      .legend span{display:inline-flex;align-items:center;gap:5px}
+      .swatch{width:14px;height:4px;border-radius:2px;background:var(--accent);display:inline-block}
+      .swatch.day{background:#f5c04e}.swatch.night{background:#33506b}
+      /* tide table */
+      .events{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+      .ev{border-radius:10px;padding:10px 12px;background:var(--surface2);border:1px solid var(--line)}
+      .ev .kind{font-size:12px;font-weight:900}
+      .ev.hi .kind{color:var(--accent)} .ev.lo .kind{color:var(--danger)}
+      .ev .time{font-size:21px;font-weight:600;line-height:1.2}
+      .ev .h{font-size:12.5px;color:var(--ink2)}
+      .ev.none{opacity:.45}
+      .note{font-size:12px;color:var(--ink3);margin-top:10px}
+      /* sun & moon */
+      .kv{display:flex;justify-content:space-between;align-items:baseline;padding:7px 0;border-bottom:1px dashed var(--line)}
+      .kv:last-child{border-bottom:none}
+      .kv .k{color:var(--ink2);font-size:13px;font-weight:500}
+      .kv .v{font-weight:700;font-size:15px}
+      .moonrow{display:flex;gap:14px;align-items:center}
+      .moonrow .mtxt{flex:1;min-width:0}
+      /* fishing index */
+      .hours{display:flex;align-items:flex-end;gap:2px;height:120px;margin-top:6px}
+      .hour{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
+      .hour .bar{width:100%;max-width:22px;border-radius:4px 4px 2px 2px;min-height:3px}
+      .hour .hl{font-size:9.5px;color:var(--ink3);font-weight:700}
+      .hour.now .hl{color:var(--accent);font-weight:900}
+      .hour .sc{font-size:9.5px;font-weight:700;color:var(--ink2)}
+      .bestline{margin-top:10px;font-size:13.5px}
+      .bestline b{color:var(--accent)}
+      /* weather */
+      .wx-now{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:baseline}
+      .wx-now .big{font-size:24px;font-weight:900}
+      .wx-scroll{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:thin}
+      .wx-h{flex:0 0 auto;width:64px;text-align:center;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:7px 2px}
+      .wx-h .t{font-size:11px;color:var(--ink2);font-weight:700}
+      .wx-h .w{font-size:14px;font-weight:900}
+      .wx-h .d{font-size:10.5px;color:var(--ink3)}
+      .wx-err{color:var(--ink2);font-size:13.5px}
+      /* wind chart */
+      .windchart{display:flex;align-items:flex-end;gap:2px;height:112px;margin-top:12px}
+      .wc{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;height:100%;justify-content:flex-end}
+      .wc .wv{font-size:9.5px;font-weight:700;color:var(--ink2)}
+      .wc .arr{font-size:11px;color:var(--accent);line-height:1;display:inline-block}
+      .wc .bar{width:100%;max-width:20px;border-radius:4px 4px 2px 2px;min-height:3px}
+      .wc .hl{font-size:9.5px;color:var(--ink3);font-weight:700}
+      .wc.now .wv{color:var(--accent);font-weight:900}
+      .wc.now .hl{color:var(--accent);font-weight:900}
+      /* week */
+      .week{display:flex;flex-direction:column}
+      .wday{display:grid;grid-template-columns:86px 52px 1fr 1fr;gap:8px;align-items:center;padding:8px 4px;border-bottom:1px dashed var(--line);font-size:13.5px;cursor:pointer;border-radius:6px;background:none;border-top:none;border-left:none;border-right:none;font:inherit;color:inherit;text-align:left;width:100%}
+      .wday:last-child{border-bottom:none}
+      .wday:hover{background:var(--surface2)}
+      .wday.sel{background:var(--accent-soft)}
+      .wday .d{font-weight:900}
+      .wday .d small{display:block;font-weight:500;color:var(--ink2);font-size:11.5px}
+      .wday .tt{font-weight:900;color:var(--accent-deep)}
+      @media (prefers-color-scheme: dark){.wday .tt{color:var(--accent)}}
+      .wday .tm{color:var(--ink2);font-size:12.5px}
+      .wday .tm b{color:var(--ink);font-weight:700}
+      @media (max-width:600px){.wday{grid-template-columns:70px 44px 1fr;font-size:12.5px}.wday .tm.lo{display:none}}
+      /* ---------- BI風ヒーロー（港名＋日付バー＋濃い青グラフ＋一体表） ---------- */
+      .hero-port{text-align:center;font-size:27px;font-weight:900;line-height:1.25;margin:2px 0 10px}
+      .hero-port small{display:block;font-size:12.5px;font-weight:700;color:var(--ink2);margin-top:2px}
+      .datebar{display:flex;align-items:stretch;gap:6px;margin-bottom:12px;width:100%;min-width:0}
+      .dbtn{border:1.5px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:10px;font:inherit;font-weight:900;padding:0 10px;min-height:48px;cursor:pointer;white-space:nowrap;font-size:15px;flex:0 1 auto;min-width:0}
+      .dbtn:hover{border-color:var(--accent);color:var(--accent)}
+      .date-center{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--accent);color:#fff;border:none;border-radius:10px;font:inherit;cursor:pointer;padding:6px 8px;min-height:48px;overflow:hidden}
+      .date-center .dc-date{font-size:18px;font-weight:900;white-space:nowrap;flex:0 1 auto;min-width:0}
+      .date-center .dc-badge{background:#fff;color:var(--accent-deep);border-radius:6px;padding:2px 9px;font-weight:900;font-size:14px;white-space:nowrap;flex:none}
+      .calbtn{border:1.5px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:10px;min-height:48px;width:48px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+      .calbtn:hover{border-color:var(--accent);color:var(--accent)}
+      .cal-row{display:flex;gap:8px;align-items:center;margin:-4px 0 12px}
+      .cal-row[hidden]{display:none}
+      .cal-row input[type="date"]{flex:1}
+      .cal-row .hint{font-size:12px;color:var(--ink3)}
+      .graph-dark{background:linear-gradient(180deg,#0d4066,#082c49 70%,#07263f);border-radius:12px;padding:6px 4px 2px;color:#fff;overflow:hidden}
+      .tide-overlay{position:absolute;left:10px;top:56px;z-index:4;display:flex;flex-direction:column;gap:5px;pointer-events:none}
+      .tide-overlay .ov-box{background:#fff;color:#10222f;border-radius:6px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.35);min-width:86px;text-align:center}
+      .tide-overlay .ov-k{background:#ffd83d;color:#3a2f00;font-size:11px;font-weight:900;padding:2px 6px;letter-spacing:.04em}
+      .tide-overlay .ov-v{font-size:24px;font-weight:900;line-height:1.15;padding:3px 8px 1px}
+      .tide-overlay .ov-v small{font-size:13px;font-weight:700}
+      .tide-overlay .ov-s{font-size:15px;font-weight:900;padding:0 8px 5px;color:#0a5c8f}
+      .swipe-hint{text-align:center;font-size:12px;color:var(--ink3);margin-top:7px;font-weight:700}
+      .graph-anim{animation:slideIn .28s ease}
+      @keyframes slideIn{from{opacity:.25;transform:translateX(14px)}to{opacity:1;transform:none}}
+      @media (prefers-reduced-motion: reduce){.graph-anim{animation:none}}
+      /* 一体表（グラフと同じ枠・同じ3時間軸） */
+      .bi-table{margin-top:10px;background:#0d1620;color:#eef6fa;border-radius:12px;overflow:hidden;border:1px solid #22384a}
+      .bi-row{display:grid;grid-template-columns:46px repeat(8,1fr);border-bottom:1px solid #22384a}
+      .bi-row:last-child{border-bottom:none}
+      .bi-row .rl{display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#9db8c9;background:#13222f;padding:6px 2px;text-align:center}
+      .bi-cell{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 1px;border-left:1px solid #1b2f42;min-width:0;text-align:center}
+      .bi-cell .bt{font-size:13px;font-weight:700;color:#ffd83d}
+      .bi-cell .bw{font-size:21px;line-height:1.15}
+      .bi-cell .bv{font-size:16.5px;font-weight:900;line-height:1.2}
+      .bi-cell .bv small{font-size:11px;font-weight:700;color:#9db8c9}
+      .bi-cell .bd{font-size:11.5px;font-weight:700;color:#cfe2ec;white-space:nowrap}
+      .bi-cell .ba{font-size:17px;line-height:1.05;color:#7cc3ec;display:block}
+      .bi-cell.wind-warn{background:#e9c93c;color:#241d00}
+      .bi-cell.wind-warn .bv small{color:#5c4d00}
+      .bi-cell.wind-danger{background:#c93a24;color:#fff}
+      .bi-cell.wind-danger .bv small{color:#ffd9d2}
+      .bi-loading{padding:14px;font-size:14px;color:#cfe2ec}
+      .watertemp{margin-top:10px;display:flex;align-items:center;gap:9px;background:#0a4a70;color:#fff;border-radius:10px;padding:10px 14px;font-weight:900;font-size:17px}
+      .watertemp[hidden]{display:none}
+      .watertemp .wt-v{font-size:21px}
+      .wx-srcnote{font-size:12px;color:var(--ink3);margin-top:9px;line-height:1.6}
+      @media (max-width:600px){
+        .hero-port{font-size:29px}
+        .datebar{gap:4px}
+        .date-center{gap:6px;padding:6px 6px}
+        .date-center .dc-date{font-size:17px}
+        .date-center .dc-badge{padding:2px 7px}
+        .dbtn{font-size:14px;padding:0 6px}
+        .calbtn{width:44px}
+        .bi-row{grid-template-columns:40px repeat(8,1fr)}
+        .bi-cell .bv{font-size:16px}
+        .bi-cell .bw{font-size:20px}
+        .tide-overlay{top:50px;left:7px}
+        .tide-overlay .ov-v{font-size:23px}
+      }
+      /* 狭幅では前後ボタンの「日」を省き、日付は16pxまでだけ落として4桁日付（11月11日等）でも収める */
+      @media (max-width:430px){
+        .date-center .dc-date{font-size:16px}
+        .date-center .dc-badge{font-size:13px;padding:2px 6px}
+        .date-center{gap:5px;padding:6px 5px}
+        .dbtn{padding:0 5px}
+        .dbtn .dbtn-unit{display:none}
+        .calbtn{width:42px}
+      }
+      footer{margin-top:18px;font-size:12px;color:var(--ink3);line-height:1.7}
+      footer a{color:var(--accent)}
+      [hidden]{display:none !important}
+      /* ---------- データについて（別ページ）への導線と本文 ---------- */
+      .info-link-row{display:flex;justify-content:flex-end;margin-top:14px}
+      .info-link{background:none;border:none;color:var(--ink3);font:inherit;font-size:12.5px;font-weight:700;padding:6px 4px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+      .info-link:hover{color:var(--accent)}
+      .wx-stats{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:10px;font-size:14px;color:var(--ink2)}
+      .wx-stats b{color:var(--ink);font-size:16px}
+      .info-view{margin-top:2px}
+      .info-view h2{margin:0 0 6px;font-size:19px;font-weight:900}
+      .info-view h3{margin:20px 0 6px;font-size:15px;font-weight:900}
+      .info-view h3:first-of-type{margin-top:12px}
+      .info-view p,.info-view li{font-size:13.5px;color:var(--ink2);line-height:1.75}
+      .info-view p{margin:0 0 8px}
+      .info-view ul{margin:0 0 8px;padding-left:20px}
+      .info-view li{margin-bottom:3px}
+      .info-view a{color:var(--accent)}
+      /* ---------- 釣果記録 ---------- */
+      .btn.sun{background:var(--sun);border-color:var(--sun);color:#fff}
+      .btn.sun:hover{background:#c96f0e;border-color:#c96f0e;color:#fff}
+      .btn.danger-o{color:var(--danger)}
+      .btn.danger-o:hover{border-color:var(--danger);color:var(--danger)}
+      .btn.sm{min-height:38px;padding:0 12px;font-size:13.5px}
+      .catch-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
+      .catch-head h2{margin:0}
+      .catch-head .spacer{flex:1}
+      .catch-filter{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink2);font-weight:700}
+      .catch-filter select{min-height:40px;padding:6px 30px 6px 10px;font-size:13.5px;width:auto}
+      .catch-list{display:flex;flex-direction:column}
+      .catch-row{display:grid;grid-template-columns:92px 132px 1fr auto;gap:12px;align-items:center;padding:10px 4px;border-bottom:1px dashed var(--line)}
+      .catch-row:last-child{border-bottom:none}
+      .catch-row img.thumb{width:92px;height:70px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--surface2);display:block}
+      .catch-row .noimg{width:92px;height:70px;border-radius:8px;border:1px dashed var(--line);background:var(--surface2);display:flex;align-items:center;justify-content:center;color:var(--ink3);font-size:11.5px;font-weight:700}
+      .catch-row .when .d{font-weight:900;font-size:14.5px}
+      .catch-row .when .p{color:var(--ink2);font-size:12.5px}
+      .catch-row .what .fish{font-weight:900;font-size:16px}
+      .catch-row .what .fish .sz{color:var(--accent-deep);font-size:14px;margin-left:6px}
+      @media (prefers-color-scheme: dark){.catch-row .what .fish .sz{color:var(--accent)}}
+      .catch-row .what .meta{color:var(--ink2);font-size:12.5px;line-height:1.5}
+      .catch-row .what .memo{color:var(--ink2);font-size:12.5px}
+      .catch-row .acts{display:flex;gap:6px}
+      .catch-empty{padding:18px 6px;color:var(--ink2);font-size:13.5px}
+      .catch-pop{position:absolute;z-index:5;width:230px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:10px;transform:translate(-50%,calc(-100% - 14px))}
+      .catch-pop img{width:100%;height:120px;object-fit:cover;border-radius:8px;display:block;margin-bottom:8px;background:var(--surface2)}
+      .catch-pop .f{font-weight:900;font-size:15px}
+      .catch-pop .m{font-size:12px;color:var(--ink2);line-height:1.55}
+      .catch-pop .row{display:flex;gap:6px;margin-top:8px}
+      .catch-mark{cursor:pointer}
+      .catch-mark:hover circle.mk{stroke:var(--ink)}
+      /* modal */
+      .modal-back{position:fixed;inset:0;background:rgba(8,25,38,.55);z-index:50;display:flex;align-items:flex-end;justify-content:center;padding:0}
+      .modal-back[hidden]{display:none}
+      .catch-pop[hidden]{display:none}
+      @media (min-width:640px){.modal-back{align-items:center;padding:18px}}
+      .modal{background:var(--surface);color:var(--ink);width:100%;max-width:560px;max-height:92vh;overflow-y:auto;border-radius:16px 16px 0 0;padding:18px;box-shadow:var(--shadow)}
+      @media (min-width:640px){.modal{border-radius:16px}}
+      .modal h3{margin:0 0 4px;font-size:17px;font-weight:900}
+      .modal .hint{font-size:12px;color:var(--ink3);margin:0 0 12px}
+      .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+      .fgrid .full{grid-column:1/-1}
+      .fld{display:flex;flex-direction:column;gap:4px;min-width:0}
+      .fld label{font-size:11.5px;font-weight:700;letter-spacing:.05em;color:var(--ink2)}
+      .fld label .req{color:var(--danger)}
+      .fld input,.fld select,.fld textarea{appearance:none;-webkit-appearance:none;background:var(--surface2);border:1.5px solid var(--line);border-radius:10px;color:var(--ink);font:inherit;font-weight:600;padding:10px 12px;width:100%;min-height:46px}
+      .fld select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2347606f' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:34px}
+      .fld textarea{min-height:64px;resize:vertical;font-weight:500}
+      .fld input:focus,.fld select:focus,.fld textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
+      .photo-pick{display:flex;gap:10px;align-items:center}
+      .photo-pick img{width:86px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line);display:none;background:var(--surface2)}
+      .photo-pick .pickbtn{display:inline-flex;align-items:center;gap:6px;border:1.5px dashed var(--accent);color:var(--accent);background:var(--accent-soft);border-radius:10px;font-weight:700;padding:10px 14px;cursor:pointer;min-height:46px}
+      .modal .btnrow{display:flex;gap:8px;margin-top:16px}
+      .modal .btnrow .grow{flex:1}
+      .tide-preview{background:var(--accent-soft);border-radius:10px;padding:9px 12px;font-size:13px;font-weight:600;margin-top:12px;display:none}
+      @media (max-width:600px){
+        .catch-row{grid-template-columns:76px 1fr;grid-template-rows:auto auto}
+        .catch-row img.thumb,.catch-row .noimg{width:76px;height:60px}
+        .catch-row .acts{grid-column:2}
+        .fgrid{grid-template-columns:1fr}
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div id="mainView">
+      <!-- controls -->
+      <div class="controls">
+        <div class="ctl grow">
+          <label id="portTreeLbl">港を選ぶ <span class="port-count" id="portCount"></span></label>
+          <button class="port-tree-btn" id="portTreeBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-labelledby="portTreeLbl portTreeCur">
+            <span class="pt-cur" id="portTreeCur">―</span>
+            <span class="pt-chev" aria-hidden="true">▾</span>
+          </button>
+          <div class="port-tree" id="portTree" hidden role="tree" aria-label="都道府県から港を選ぶ"></div>
+        </div>
+        <div class="ctl">
+          <label aria-hidden="true">&nbsp;</label>
+          <button class="btn sun" id="addCatchBtnTop" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="vertical-align:-3px;margin-right:4px"><path d="M3 12c3-4.5 7-6.5 11-6.5 3 0 5.5 1.5 7 3.5-1 2-2.5 3.5-4.5 4.5L21 17.5c-1.5 2-4 3.5-7 3.5C10 21 6 16.5 3 12Z" fill="#fff" opacity=".95"/><circle cx="8" cy="10.5" r="1.3" fill="var(--sun)"/></svg>
+            釣果を記録
+          </button>
+        </div>
+      </div>
+
+      <div class="grid">
+        <!-- タイドグラフ＋一体表（BI風レイアウト／左右スワイプで日移動） -->
+        <section class="card wide" id="tideCard" aria-label="タイドグラフ">
+          <div class="hero-port" id="heroPort">―<small id="heroSub"></small></div>
+          <div class="datebar">
+            <button class="dbtn" id="prevDay" type="button" aria-label="前日へ">‹ <span id="prevDayLbl"></span></button>
+            <button class="date-center" id="dateCenter" type="button" aria-label="カレンダーで日付を選ぶ">
+              <span class="dc-date" id="dateLbl">―</span>
+              <span class="dc-badge" id="tideBadge">―</span>
+            </button>
+            <button class="dbtn" id="nextDay" type="button" aria-label="翌日へ"><span id="nextDayLbl"></span> ›</button>
+            <button class="calbtn" id="calBtn" type="button" aria-label="カレンダーで日付を選ぶ">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="8" cy="14" r="1.3" fill="currentColor"/><circle cx="12" cy="14" r="1.3" fill="currentColor"/><circle cx="16" cy="14" r="1.3" fill="currentColor"/><circle cx="8" cy="17.5" r="1.3" fill="currentColor"/><circle cx="12" cy="17.5" r="1.3" fill="currentColor"/></svg>
+            </button>
+          </div>
+          <div class="cal-row" id="calRow" hidden>
+            <input type="date" id="dateInp" aria-label="日付を選ぶ" />
+            <button class="btn" id="todayBtn" type="button">今日</button>
+          </div>
+          <div id="swipeZone">
+            <div class="graph-dark">
+              <div class="graphbox" id="graphBox">
+                <div id="graph"></div>
+                <div class="tide-overlay" id="tideOverlay"></div>
+                <div class="tip mono" id="graphTip"></div>
+                <div class="catch-pop" id="catchPop" hidden></div>
+              </div>
+            </div>
+            <!-- グラフと同じ枠・同じ時間軸で続く一体表 -->
+            <div id="wxTable" aria-label="天気・気温・雨量・風・波（3時間ごと）"><p class="bi-loading">天気・風・波を読み込み中…</p></div>
+            <div class="watertemp" id="waterTemp" hidden>
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 4a2 2 0 1 1 4 0v9.3a4.5 4.5 0 1 1-4 0V4Z" stroke="#fff" stroke-width="1.9"/><circle cx="12" cy="17.5" r="2.2" fill="#fff"/></svg>
+              水温 <span class="wt-v mono" id="waterTempV">―</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 釣果記録 -->
+        <section class="card wide" aria-label="釣果記録">
+          <div class="catch-head">
+            <h2 style="display:flex;align-items:center;gap:8px">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 12c3-4.5 7-6.5 11-6.5 3 0 5.5 1.5 7 3.5-1 2-2.5 3.5-4.5 4.5L21 17.5c-1.5 2-4 3.5-7 3.5C10 21 6 16.5 3 12Z" stroke="var(--sun)" stroke-width="1.8" stroke-linejoin="round"/><circle cx="8" cy="10.5" r="1.2" fill="var(--sun)"/></svg>
+              釣果記録 <span class="sub" id="catchCount" style="margin-left:2px"></span>
+            </h2>
+            <span class="spacer"></span>
+            <label class="catch-filter">港で絞り込み
+              <select id="catchFilter" aria-label="港で絞り込み"><option value="">すべての港</option></select>
+            </label>
+            <button class="btn sun sm" id="addCatchBtn" type="button">＋ 記録を追加</button>
+          </div>
+          <div class="catch-list" id="catchList"><p class="catch-empty">読み込み中…</p></div>
+        </section>
+      </div>
+
+      <div class="info-link-row">
+        <button class="info-link" id="infoOpenBtn" type="button">ⓘ データについて</button>
+      </div>
+      </div><!-- /#mainView -->
+
+      <!-- データについて（別ページ） -->
+      <section class="card info-view" id="infoView" hidden aria-label="データについて">
+        <button class="btn sm" id="infoBackBtn" type="button">← 戻る</button>
+        <h2 style="margin-top:12px">データについて</h2>
+
+        <h3>グラフと表の見方</h3>
+        <ul>
+          <li>グラフ上の黄色いラベルは、満潮・干潮の時刻と潮位です。グラフに触れると、その時刻の潮位が表示されます。</li>
+          <li>グラフ上部のオレンジの帯は日の出（左の時刻）から日の入り（右の時刻）まで、赤い点と線は現在時刻です。</li>
+          <li>風速は 7m/s 以上で黄色、12m/s 以上で赤色のセルになります。風向の矢印は、風が吹いていく向きを表します。</li>
+          <li>グラフと表の部分を横にスワイプすると前日・翌日に切り替わります。日付の部分やカレンダーのアイコンを押すと、任意の日付を選べます。</li>
+          <li>グラフ上のオレンジ色の魚のマークは釣果記録です。押すと写真と詳細が表示されます。</li>
+        </ul>
+
+        <h3>潮汐の計算方法と出典</h3>
+        <p>全国538港に対応しています。潮位は、気象庁「潮位表掲載地点一覧表（2026年）」に掲載された各地点の調和定数（主要4分潮 M2・S2・K1・O1 の振幅・遅角と平均水面）を用い、従属分潮（N2・K2・P1・Q1）と月の節点補正（18.6年周期）を加えた調和計算による推算値です。公式値ではありません。</p>
+        <p>気象庁の掲載地点がない漁港などは、最寄り地点の調和定数を使っているため、誤差が大きめに出る場合があります。検証：2026年11月5〜6日について気象庁公式値（高松・東京・博多）およびタイドグラフBI（宿毛）と比較した結果、満干潮時刻の誤差は平均約13分（最大35分）、潮位の誤差は平均約6cm（最大16cm）でした。</p>
+        <p>実際の釣行・航行の判断には、気象庁や海上保安庁の公式潮汐表をあわせてご確認ください。日の出入りと潮名は天文計算によるものです。</p>
+
+        <h3>天気・風・雨量・波・水温</h3>
+        <p>天気・風・雨量は、気象庁が収集・解析したデータ（数値予報モデル MSM／GSM）を利用し、Open-Meteo の JMA API 経由で表示時点に取得しています。予報は本日から約11日先までが対象です。</p>
+        <p>MSMは日本域・約5km解像度で4日先まで、4日先以降はGSM（全球・約55km）ベースのため精度がやや落ちます。</p>
+        <p>気象庁モデルには突風のデータがないため、突風は表示せず、その日の最大風速で代用しています。</p>
+        <p>波と水温は Open-Meteo の海洋モデルによる予報です。港によっては波の予報データが提供されておらず、その場合は「―」になります。</p>
+
+        <h3>釣果記録の保存について</h3>
+        <p>釣果記録と写真は、この端末の中（IndexedDB）にだけ保存され、サーバーには送信されません。ブラウザやアプリのデータを消去したり、端末を初期化したりすると、記録と写真も消えます。大切な写真は別途バックアップをおすすめします。ウェブ版とAPK版では保存先が別々で、記録は同期されません。</p>
+        <p>各記録には、釣れた日時の潮位（計算値）と、満潮・干潮からの位置（例：干潮から何時間後か）が、港と日時から自動で計算されて記録されます。</p>
+
+        <h3>出典・クレジット</h3>
+        <p>潮汐の調和定数：気象庁「潮位表掲載地点一覧表（2026年）」<br />
+        天気・風・雨量：気象庁 数値予報モデルデータ（MSM/GSM）<br />
+        <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a>（<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>）</p>
+      </section>
+
+      <!-- 釣果の入力フォーム -->
+      <div class="modal-back" id="catchModal" hidden>
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="catchFormTitle">
+          <h3 id="catchFormTitle">釣果を記録</h3>
+          <form id="catchForm">
+            <div class="fgrid">
+              <div class="fld full">
+                <label>写真（カメラで撮影／アルバムから選択）</label>
+                <div class="photo-pick">
+                  <label class="pickbtn" for="cfPhoto">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="14" r="3.4" stroke="currentColor" stroke-width="1.8"/></svg>
+                    写真を撮る・選ぶ
+                  </label>
+                  <input type="file" id="cfPhoto" accept="image/*" capture="environment" hidden />
+                  <img id="cfPhotoPrev" alt="選択した写真のプレビュー" />
+                  <span id="cfPhotoName" style="font-size:12px;color:var(--ink3)"></span>
+                </div>
+              </div>
+              <div class="fld">
+                <label for="cfWhen">釣れた日時 <span class="req">必須</span></label>
+                <input type="datetime-local" id="cfWhen" required />
+              </div>
+              <div class="fld">
+                <label for="cfPort">港 <span class="req">必須</span></label>
+                <select id="cfPort"></select>
+              </div>
+              <div class="fld">
+                <label for="cfFish">魚種 <span class="req">必須</span></label>
+                <input type="text" id="cfFish" list="fishList" placeholder="例：シーバス" autocomplete="off" required />
+                <datalist id="fishList">
+                  <option value="シーバス（スズキ）"></option><option value="マダイ"></option><option value="チヌ（クロダイ）"></option>
+                  <option value="ヒラメ"></option><option value="マゴチ"></option><option value="ブリ"></option><option value="ハマチ"></option>
+                  <option value="カンパチ"></option><option value="サワラ"></option><option value="タチウオ"></option><option value="アジ"></option>
+                  <option value="サバ"></option><option value="メバル"></option><option value="カサゴ"></option><option value="キジハタ（アコウ）"></option>
+                  <option value="アオリイカ"></option><option value="コウイカ"></option><option value="タコ"></option><option value="シロギス"></option>
+                  <option value="カレイ"></option><option value="アイナメ"></option><option value="ソイ"></option><option value="グレ（メジナ）"></option>
+                </datalist>
+              </div>
+              <div class="fld">
+                <label for="cfSize">サイズ（cm）</label>
+                <input type="number" id="cfSize" min="0" max="400" step="0.5" inputmode="decimal" placeholder="例：62" />
+              </div>
+              <div class="fld">
+                <label for="cfLure">ルアーの種類</label>
+                <select id="cfLure">
+                  <option value="">選択しない</option>
+                  <option>メタルジグ</option><option>ミノー</option><option>シンキングペンシル</option>
+                  <option>トップウォーター</option><option>バイブレーション</option><option>ワーム（ソフトルアー）</option>
+                  <option>エギ</option><option>餌釣り</option><option>その他</option>
+                </select>
+              </div>
+              <div class="fld">
+                <label for="cfLureDetail">ルアー名・カラーなど（自由記入）</label>
+                <input type="text" id="cfLureDetail" placeholder="例：セットアッパー125S ピンク" autocomplete="off" />
+              </div>
+              <div class="fld full">
+                <label for="cfMemo">メモ（任意）</label>
+                <textarea id="cfMemo" placeholder="例：干潮明けにブレイク際でヒット。ベイトはカタクチイワシ。"></textarea>
+              </div>
+            </div>
+            <div class="tide-preview" id="cfTidePreview"></div>
+            <div class="btnrow">
+              <button class="btn grow" id="cfCancel" type="button">キャンセル</button>
+              <button class="btn primary grow" id="cfSave" type="submit">この内容で保存</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- 削除の確認 -->
+      <div class="modal-back" id="delModal" hidden>
+        <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="delTitle" style="max-width:420px">
+          <h3 id="delTitle">この記録を削除しますか？</h3>
+          <p class="hint" id="delText"></p>
+          <div class="btnrow">
+            <button class="btn grow" id="delCancel" type="button">キャンセル</button>
+            <button class="btn grow" id="delOk" type="button" style="background:var(--danger);border-color:var(--danger);color:#fff">削除する</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+<script>
+"use strict";
+/* ================= ポートデータ =================
+   msl: 平均水面(cm、潮位表基準面基準) / m2,s2,k1,o1: [振幅(cm), 遅角(度・現地子午線基準)]
+   stn: 調和定数の出典地点。定数は気象庁「潮位表掲載地点一覧表（2026年）」の
+   主要4分潮の値で、気象庁地点と一致する港はその地点の定数、それ以外は最寄り地点の定数を使う */
+var PORTS = [
+  {name:"稚内", pref:"北海道", region:"北海道", lat:45.41, lng:141.68, msl:18, m2:[2.2,110], s2:[1.9,142], k1:[6.4,18], o1:[6.2,352], stn:"稚内"},
+  {name:"紋別", pref:"北海道", region:"北海道", lat:44.35, lng:143.35, msl:71, m2:[17.4,89], s2:[8.1,132], k1:[21.4,183], o1:[21.0,160], stn:"紋別"},
+  {name:"網走", pref:"北海道", region:"北海道", lat:44.02, lng:144.28, msl:68, m2:[17.0,91], s2:[7.8,135], k1:[21.2,198], o1:[21.9,176], stn:"網走"},
+  {name:"羅臼", pref:"北海道", region:"北海道", lat:44.02, lng:145.19, msl:64, m2:[17.3,94], s2:[7.7,138], k1:[19.8,197], o1:[20.0,177], stn:"羅臼"},
+  {name:"根室", pref:"北海道", region:"北海道", lat:43.33, lng:145.58, msl:87, m2:[30.3,104], s2:[13.9,149], k1:[23.6,171], o1:[18.3,145], stn:"根室"},
+  {name:"厚岸", pref:"北海道", region:"北海道", lat:43.05, lng:144.38, msl:87, m2:[29.3,106], s2:[13.5,146], k1:[25.9,167], o1:[18.9,140], stn:"釧路"},
+  {name:"釧路", pref:"北海道", region:"北海道", lat:42.98, lng:144.37, msl:87, m2:[29.3,106], s2:[13.5,146], k1:[25.9,167], o1:[18.9,140], stn:"釧路"},
+  {name:"広尾", pref:"北海道", region:"北海道", lat:42.28, lng:143.32, msl:85, m2:[29.4,104], s2:[13.6,144], k1:[22.6,163], o1:[19.0,155], stn:"十勝"},
+  {name:"浦河", pref:"北海道", region:"北海道", lat:42.17, lng:142.77, msl:93, m2:[30.3,107], s2:[14.2,146], k1:[23.6,168], o1:[19.4,149], stn:"浦河"},
+  {name:"苫小牧", pref:"北海道", region:"北海道", lat:42.62, lng:141.62, msl:88, m2:[31.2,105], s2:[14.6,143], k1:[23.4,166], o1:[18.5,149], stn:"苫小牧西"},
+  {name:"室蘭", pref:"北海道", region:"北海道", lat:42.32, lng:140.97, msl:95, m2:[33.5,105], s2:[15.7,143], k1:[23.6,166], o1:[19.0,149], stn:"室蘭"},
+  {name:"函館", pref:"北海道", region:"北海道", lat:41.78, lng:140.71, msl:57, m2:[21.5,109], s2:[9.9,146], k1:[12.9,175], o1:[10.2,160], stn:"函館"},
+  {name:"江差", pref:"北海道", region:"北海道", lat:41.87, lng:140.13, msl:24, m2:[5.4,104], s2:[2.3,139], k1:[6.3,20], o1:[6.9,348], stn:"江差"},
+  {name:"松前", pref:"北海道", region:"北海道", lat:41.42, lng:140.12, msl:23, m2:[8.1,121], s2:[3.5,158], k1:[5.5,267], o1:[5.3,254], stn:"松前"},
+  {name:"小樽", pref:"北海道", region:"北海道", lat:43.2, lng:141.02, msl:16, m2:[4.7,120], s2:[2.2,152], k1:[5.2,349], o1:[5.3,327], stn:"小樽"},
+  {name:"留萌", pref:"北海道", region:"北海道", lat:43.95, lng:141.64, msl:16, m2:[4.6,129], s2:[2.2,159], k1:[5.3,348], o1:[5.2,326], stn:"留萌"},
+  {name:"ウトロ", pref:"北海道", region:"北海道", lat:44.07, lng:144.99, msl:68, m2:[17.0,91], s2:[7.8,135], k1:[21.2,198], o1:[21.9,176], stn:"網走"},
+  {name:"斜里", pref:"北海道", region:"北海道", lat:44.02, lng:144.65, msl:68, m2:[17.0,91], s2:[7.8,135], k1:[21.2,198], o1:[21.9,176], stn:"網走"},
+  {name:"常呂", pref:"北海道", region:"北海道", lat:44.13, lng:144.08, msl:68, m2:[17.0,91], s2:[7.8,135], k1:[21.2,198], o1:[21.9,176], stn:"網走"},
+  {name:"湧別", pref:"北海道", region:"北海道", lat:44.22, lng:143.62, msl:71, m2:[17.4,89], s2:[8.1,132], k1:[21.4,183], o1:[21.0,160], stn:"紋別"},
+  {name:"興部", pref:"北海道", region:"北海道", lat:44.47, lng:143.12, msl:71, m2:[17.4,89], s2:[8.1,132], k1:[21.4,183], o1:[21.0,160], stn:"紋別"},
+  {name:"枝幸", pref:"北海道", region:"北海道", lat:44.94, lng:142.58, msl:71, m2:[17.4,89], s2:[8.1,132], k1:[21.4,183], o1:[21.0,160], stn:"紋別"},
+  {name:"猿払", pref:"北海道", region:"北海道", lat:45.33, lng:142.18, msl:18, m2:[2.2,110], s2:[1.9,142], k1:[6.4,18], o1:[6.2,352], stn:"稚内"},
+  {name:"礼文（香深）", pref:"北海道", region:"北海道", lat:45.30, lng:141.05, msl:18, m2:[2.2,110], s2:[1.9,142], k1:[6.4,18], o1:[6.2,352], stn:"稚内"},
+  {name:"利尻（鴛泊）", pref:"北海道", region:"北海道", lat:45.24, lng:141.24, msl:18, m2:[2.2,110], s2:[1.9,142], k1:[6.4,18], o1:[6.2,352], stn:"稚内"},
+  {name:"羽幌", pref:"北海道", region:"北海道", lat:44.36, lng:141.61, msl:16, m2:[4.6,129], s2:[2.2,159], k1:[5.3,348], o1:[5.2,326], stn:"留萌"},
+  {name:"増毛", pref:"北海道", region:"北海道", lat:43.85, lng:141.53, msl:16, m2:[4.6,129], s2:[2.2,159], k1:[5.3,348], o1:[5.2,326], stn:"留萌"},
+  {name:"石狩", pref:"北海道", region:"北海道", lat:43.25, lng:141.31, msl:16, m2:[4.7,120], s2:[2.2,152], k1:[5.2,349], o1:[5.3,327], stn:"小樽"},
+  {name:"積丹（美国）", pref:"北海道", region:"北海道", lat:43.30, lng:140.59, msl:16, m2:[4.7,120], s2:[2.2,152], k1:[5.2,349], o1:[5.3,327], stn:"小樽"},
+  {name:"岩内", pref:"北海道", region:"北海道", lat:42.98, lng:140.51, msl:16, m2:[4.7,120], s2:[2.2,152], k1:[5.2,349], o1:[5.3,327], stn:"小樽"},
+  {name:"寿都", pref:"北海道", region:"北海道", lat:42.79, lng:140.23, msl:24, m2:[5.4,104], s2:[2.3,139], k1:[6.3,20], o1:[6.9,348], stn:"江差"},
+  {name:"瀬棚", pref:"北海道", region:"北海道", lat:42.45, lng:139.85, msl:24, m2:[5.4,104], s2:[2.3,139], k1:[6.3,20], o1:[6.9,348], stn:"江差"},
+  {name:"奥尻", pref:"北海道", region:"北海道", lat:42.61, lng:139.47, msl:24, m2:[5.4,104], s2:[2.3,139], k1:[6.3,20], o1:[6.9,348], stn:"江差"},
+  {name:"乙部", pref:"北海道", region:"北海道", lat:41.97, lng:140.14, msl:24, m2:[5.4,104], s2:[2.3,139], k1:[6.3,20], o1:[6.9,348], stn:"江差"},
+  {name:"福島（松前）", pref:"北海道", region:"北海道", lat:41.50, lng:140.24, msl:23, m2:[8.1,121], s2:[3.5,158], k1:[5.5,267], o1:[5.3,254], stn:"松前"},
+  {name:"森（渡島）", pref:"北海道", region:"北海道", lat:42.11, lng:140.58, msl:57, m2:[21.5,109], s2:[9.9,146], k1:[12.9,175], o1:[10.2,160], stn:"函館"},
+  {name:"鹿部", pref:"北海道", region:"北海道", lat:42.04, lng:140.82, msl:57, m2:[21.5,109], s2:[9.9,146], k1:[12.9,175], o1:[10.2,160], stn:"函館"},
+  {name:"登別", pref:"北海道", region:"北海道", lat:42.45, lng:141.18, msl:95, m2:[33.5,105], s2:[15.7,143], k1:[23.6,166], o1:[19.0,149], stn:"室蘭"},
+  {name:"白老", pref:"北海道", region:"北海道", lat:42.55, lng:141.35, msl:88, m2:[31.2,105], s2:[14.6,143], k1:[23.4,166], o1:[18.5,149], stn:"苫小牧西"},
+  {name:"鵡川", pref:"北海道", region:"北海道", lat:42.58, lng:141.93, msl:88, m2:[31.2,105], s2:[14.6,143], k1:[23.4,166], o1:[18.5,149], stn:"苫小牧西"},
+  {name:"様似", pref:"北海道", region:"北海道", lat:42.13, lng:142.93, msl:93, m2:[30.3,107], s2:[14.2,146], k1:[23.6,168], o1:[19.4,149], stn:"浦河"},
+  {name:"えりも", pref:"北海道", region:"北海道", lat:41.92, lng:143.15, msl:85, m2:[29.4,104], s2:[13.6,144], k1:[22.6,163], o1:[19.0,155], stn:"十勝"},
+  {name:"白糠", pref:"北海道", region:"北海道", lat:43.00, lng:144.20, msl:87, m2:[29.3,106], s2:[13.5,146], k1:[25.9,167], o1:[18.9,140], stn:"釧路"},
+  {name:"霧多布", pref:"北海道", region:"北海道", lat:43.08, lng:145.13, msl:87, m2:[30.3,104], s2:[13.9,149], k1:[23.6,171], o1:[18.3,145], stn:"根室"},
+  {name:"落石", pref:"北海道", region:"北海道", lat:43.20, lng:145.40, msl:87, m2:[30.3,104], s2:[13.9,149], k1:[23.6,171], o1:[18.3,145], stn:"根室"},
+  {name:"標津", pref:"北海道", region:"北海道", lat:43.67, lng:145.13, msl:64, m2:[17.3,94], s2:[7.7,138], k1:[19.8,197], o1:[20.0,177], stn:"羅臼"},
+  {name:"深浦", pref:"青森県", region:"東北", lat:40.65, lng:139.93, msl:18, m2:[4.9,98], s2:[2.0,133], k1:[5.3,352], o1:[5.3,327], stn:"深浦"},
+  {name:"鯵ヶ沢", pref:"青森県", region:"東北", lat:40.78, lng:140.21, msl:18, m2:[4.9,98], s2:[2.0,133], k1:[5.3,352], o1:[5.3,327], stn:"深浦"},
+  {name:"青森", pref:"青森県", region:"東北", lat:40.83, lng:140.75, msl:37, m2:[18.5,103], s2:[8.5,140], k1:[5.5,155], o1:[3.7,142], stn:"青森"},
+  {name:"八戸", pref:"青森県", region:"東北", lat:40.53, lng:141.55, msl:85, m2:[30.5,104], s2:[14.1,143], k1:[22.3,163], o1:[17.7,147], stn:"八戸港"},
+  {name:"大間", pref:"青森県", region:"東北", lat:41.52, lng:141.25, msl:57, m2:[21.5,109], s2:[9.9,146], k1:[12.9,175], o1:[10.2,160], stn:"函館"},
+  {name:"むつ（大湊）", pref:"青森県", region:"東北", lat:41.21, lng:141.17, msl:37, m2:[18.5,103], s2:[8.5,140], k1:[5.5,155], o1:[3.7,142], stn:"青森"},
+  {name:"野辺地", pref:"青森県", region:"東北", lat:40.87, lng:141.13, msl:37, m2:[18.5,103], s2:[8.5,140], k1:[5.5,155], o1:[3.7,142], stn:"青森"},
+  {name:"蟹田", pref:"青森県", region:"東北", lat:41.04, lng:140.64, msl:37, m2:[18.5,103], s2:[8.5,140], k1:[5.5,155], o1:[3.7,142], stn:"青森"},
+  {name:"竜飛", pref:"青森県", region:"東北", lat:41.25, lng:140.38, msl:18, m2:[4.9,98], s2:[2.0,133], k1:[5.3,352], o1:[5.3,327], stn:"深浦"},
+  {name:"小泊", pref:"青森県", region:"東北", lat:41.13, lng:140.30, msl:18, m2:[4.9,98], s2:[2.0,133], k1:[5.3,352], o1:[5.3,327], stn:"深浦"},
+  {name:"佐井", pref:"青森県", region:"東北", lat:41.43, lng:141.05, msl:57, m2:[21.5,109], s2:[9.9,146], k1:[12.9,175], o1:[10.2,160], stn:"函館"},
+  {name:"三沢", pref:"青森県", region:"東北", lat:40.68, lng:141.47, msl:85, m2:[30.5,104], s2:[14.1,143], k1:[22.3,163], o1:[17.7,147], stn:"八戸港"},
+  {name:"階上", pref:"青森県", region:"東北", lat:40.48, lng:141.62, msl:85, m2:[30.5,104], s2:[14.1,143], k1:[22.3,163], o1:[17.7,147], stn:"八戸港"},
+  {name:"久慈", pref:"岩手県", region:"東北", lat:40.19, lng:141.77, msl:89, m2:[30.3,106], s2:[13.9,144], k1:[23.4,163], o1:[18.6,146], stn:"久慈"},
+  {name:"宮古", pref:"岩手県", region:"東北", lat:39.63, lng:141.97, msl:83, m2:[30.1,108], s2:[14.0,145], k1:[23.8,167], o1:[19.5,149], stn:"宮古"},
+  {name:"釜石", pref:"岩手県", region:"東北", lat:39.27, lng:141.89, msl:86, m2:[30.2,110], s2:[14.0,147], k1:[23.1,168], o1:[18.7,152], stn:"釜石"},
+  {name:"大船渡", pref:"岩手県", region:"東北", lat:39.08, lng:141.72, msl:88, m2:[30.4,111], s2:[14.1,147], k1:[23.4,167], o1:[18.6,150], stn:"大船渡"},
+  {name:"種市", pref:"岩手県", region:"東北", lat:40.41, lng:141.72, msl:89, m2:[30.3,106], s2:[13.9,144], k1:[23.4,163], o1:[18.6,146], stn:"久慈"},
+  {name:"普代", pref:"岩手県", region:"東北", lat:40.00, lng:141.85, msl:83, m2:[30.1,108], s2:[14.0,145], k1:[23.8,167], o1:[19.5,149], stn:"宮古"},
+  {name:"山田", pref:"岩手県", region:"東北", lat:39.46, lng:141.95, msl:83, m2:[30.1,108], s2:[14.0,145], k1:[23.8,167], o1:[19.5,149], stn:"宮古"},
+  {name:"大槌", pref:"岩手県", region:"東北", lat:39.35, lng:141.90, msl:86, m2:[30.2,110], s2:[14.0,147], k1:[23.1,168], o1:[18.7,152], stn:"釜石"},
+  {name:"陸前高田（広田）", pref:"岩手県", region:"東北", lat:38.92, lng:141.70, msl:88, m2:[30.4,111], s2:[14.1,147], k1:[23.4,167], o1:[18.6,150], stn:"大船渡"},
+  {name:"女川", pref:"宮城県", region:"東北", lat:38.44, lng:141.44, msl:90, m2:[32.9,115], s2:[15.4,149], k1:[24.3,169], o1:[19.5,153], stn:"石巻"},
+  {name:"石巻", pref:"宮城県", region:"東北", lat:38.42, lng:141.31, msl:90, m2:[32.9,115], s2:[15.4,149], k1:[24.3,169], o1:[19.5,153], stn:"石巻"},
+  {name:"仙台（塩釜）", pref:"宮城県", region:"東北", lat:38.32, lng:141.05, msl:92, m2:[34.7,118], s2:[15.8,153], k1:[24.7,170], o1:[19.5,154], stn:"塩釜"},
+  {name:"気仙沼", pref:"宮城県", region:"東北", lat:38.90, lng:141.58, msl:90, m2:[32.9,115], s2:[15.4,149], k1:[24.3,169], o1:[19.5,153], stn:"石巻"},
+  {name:"唐桑", pref:"宮城県", region:"東北", lat:38.91, lng:141.65, msl:90, m2:[32.9,115], s2:[15.4,149], k1:[24.3,169], o1:[19.5,153], stn:"石巻"},
+  {name:"志津川", pref:"宮城県", region:"東北", lat:38.68, lng:141.46, msl:90, m2:[32.9,115], s2:[15.4,149], k1:[24.3,169], o1:[19.5,153], stn:"石巻"},
+  {name:"鮎川", pref:"宮城県", region:"東北", lat:38.30, lng:141.51, msl:90, m2:[32.9,115], s2:[15.4,149], k1:[24.3,169], o1:[19.5,153], stn:"石巻"},
+  {name:"松島", pref:"宮城県", region:"東北", lat:38.37, lng:141.06, msl:92, m2:[34.7,118], s2:[15.8,153], k1:[24.7,170], o1:[19.5,154], stn:"塩釜"},
+  {name:"亘理（荒浜）", pref:"宮城県", region:"東北", lat:37.99, lng:140.92, msl:88, m2:[32.8,117], s2:[15.3,152], k1:[24.4,171], o1:[19.5,154], stn:"相馬"},
+  {name:"秋田", pref:"秋田県", region:"東北", lat:39.75, lng:140.04, msl:21, m2:[5.2,94], s2:[2.0,126], k1:[5.3,351], o1:[5.5,325], stn:"酒田"},
+  {name:"男鹿", pref:"秋田県", region:"東北", lat:39.89, lng:139.85, msl:21, m2:[5.2,94], s2:[2.0,126], k1:[5.3,351], o1:[5.5,325], stn:"酒田"},
+  {name:"八森", pref:"秋田県", region:"東北", lat:40.37, lng:140.00, msl:18, m2:[4.9,98], s2:[2.0,133], k1:[5.3,352], o1:[5.3,327], stn:"深浦"},
+  {name:"能代", pref:"秋田県", region:"東北", lat:40.20, lng:140.00, msl:21, m2:[5.2,94], s2:[2.0,126], k1:[5.3,351], o1:[5.5,325], stn:"酒田"},
+  {name:"本荘", pref:"秋田県", region:"東北", lat:39.38, lng:140.05, msl:21, m2:[5.2,94], s2:[2.0,126], k1:[5.3,351], o1:[5.5,325], stn:"酒田"},
+  {name:"象潟", pref:"秋田県", region:"東北", lat:39.20, lng:139.90, msl:21, m2:[5.2,94], s2:[2.0,126], k1:[5.3,351], o1:[5.5,325], stn:"酒田"},
+  {name:"酒田", pref:"山形県", region:"東北", lat:38.93, lng:139.82, msl:21, m2:[5.2,94], s2:[2.0,126], k1:[5.3,351], o1:[5.5,325], stn:"酒田"},
+  {name:"由良（鶴岡）", pref:"山形県", region:"東北", lat:38.63, lng:139.82, msl:21, m2:[5.2,94], s2:[2.0,126], k1:[5.3,351], o1:[5.5,325], stn:"酒田"},
+  {name:"加茂（鶴岡）", pref:"山形県", region:"東北", lat:38.78, lng:139.72, msl:21, m2:[5.2,94], s2:[2.0,126], k1:[5.3,351], o1:[5.5,325], stn:"酒田"},
+  {name:"飛島", pref:"山形県", region:"東北", lat:39.18, lng:139.55, msl:21, m2:[5.2,94], s2:[2.0,126], k1:[5.3,351], o1:[5.5,325], stn:"酒田"},
+  {name:"相馬", pref:"福島県", region:"東北", lat:37.84, lng:140.95, msl:88, m2:[32.8,117], s2:[15.3,152], k1:[24.4,171], o1:[19.5,154], stn:"相馬"},
+  {name:"小名浜", pref:"福島県", region:"東北", lat:36.93, lng:140.9, msl:84, m2:[30.3,123], s2:[14.3,156], k1:[21.8,173], o1:[17.2,156], stn:"小名浜"},
+  {name:"江名", pref:"福島県", region:"東北", lat:36.97, lng:140.95, msl:84, m2:[30.3,123], s2:[14.3,156], k1:[21.8,173], o1:[17.2,156], stn:"小名浜"},
+  {name:"四倉", pref:"福島県", region:"東北", lat:37.10, lng:140.98, msl:84, m2:[30.3,123], s2:[14.3,156], k1:[21.8,173], o1:[17.2,156], stn:"小名浜"},
+  {name:"松川浦", pref:"福島県", region:"東北", lat:37.81, lng:140.97, msl:88, m2:[32.8,117], s2:[15.3,152], k1:[24.4,171], o1:[19.5,154], stn:"相馬"},
+  {name:"鹿島", pref:"茨城県", region:"関東", lat:35.97, lng:140.68, msl:89, m2:[30.6,126], s2:[14.6,158], k1:[23.9,172], o1:[18.9,153], stn:"鹿島"},
+  {name:"大洗", pref:"茨城県", region:"関東", lat:36.31, lng:140.58, msl:87, m2:[30.2,124], s2:[14.5,157], k1:[22.9,170], o1:[17.7,152], stn:"大洗"},
+  {name:"日立", pref:"茨城県", region:"関東", lat:36.59, lng:140.65, msl:87, m2:[30.2,124], s2:[14.5,157], k1:[22.9,170], o1:[17.7,152], stn:"大洗"},
+  {name:"那珂湊", pref:"茨城県", region:"関東", lat:36.34, lng:140.61, msl:87, m2:[30.2,124], s2:[14.5,157], k1:[22.9,170], o1:[17.7,152], stn:"大洗"},
+  {name:"平磯", pref:"茨城県", region:"関東", lat:36.33, lng:140.61, msl:87, m2:[30.2,124], s2:[14.5,157], k1:[22.9,170], o1:[17.7,152], stn:"大洗"},
+  {name:"大津（北茨城）", pref:"茨城県", region:"関東", lat:36.80, lng:140.75, msl:84, m2:[30.3,123], s2:[14.3,156], k1:[21.8,173], o1:[17.2,156], stn:"小名浜"},
+  {name:"波崎", pref:"茨城県", region:"関東", lat:35.76, lng:140.69, msl:90, m2:[30.4,128], s2:[14.4,160], k1:[23.4,175], o1:[18.9,155], stn:"銚子漁港"},
+  {name:"銚子", pref:"千葉県", region:"関東", lat:35.7, lng:140.86, msl:90, m2:[30.4,128], s2:[14.4,160], k1:[23.4,175], o1:[18.9,155], stn:"銚子漁港"},
+  {name:"千葉", pref:"千葉県", region:"関東", lat:35.58, lng:140.1, msl:120, m2:[47.9,153], s2:[23.6,181], k1:[25.2,179], o1:[19.7,161], stn:"千葉港"},
+  {name:"館山", pref:"千葉県", region:"関東", lat:34.99, lng:139.87, msl:100, m2:[37.3,148], s2:[17.2,174], k1:[24.2,178], o1:[16.9,157], stn:"館山"},
+  {name:"鴨川", pref:"千葉県", region:"関東", lat:35.11, lng:140.1, msl:90, m2:[36.1,141], s2:[16.5,170], k1:[22.4,177], o1:[17.4,159], stn:"勝浦"},
+  {name:"勝浦（千葉）", pref:"千葉県", region:"関東", lat:35.13, lng:140.31, msl:90, m2:[36.1,141], s2:[16.5,170], k1:[22.4,177], o1:[17.4,159], stn:"勝浦"},
+  {name:"飯岡", pref:"千葉県", region:"関東", lat:35.70, lng:140.68, msl:90, m2:[30.4,128], s2:[14.4,160], k1:[23.4,175], o1:[18.9,155], stn:"銚子漁港"},
+  {name:"片貝", pref:"千葉県", region:"関東", lat:35.54, lng:140.32, msl:90, m2:[30.4,128], s2:[14.4,160], k1:[23.4,175], o1:[18.9,155], stn:"銚子漁港"},
+  {name:"大原", pref:"千葉県", region:"関東", lat:35.25, lng:140.39, msl:90, m2:[36.1,141], s2:[16.5,170], k1:[22.4,177], o1:[17.4,159], stn:"勝浦"},
+  {name:"御宿", pref:"千葉県", region:"関東", lat:35.13, lng:140.35, msl:90, m2:[36.1,141], s2:[16.5,170], k1:[22.4,177], o1:[17.4,159], stn:"勝浦"},
+  {name:"小湊", pref:"千葉県", region:"関東", lat:35.13, lng:140.19, msl:90, m2:[36.1,141], s2:[16.5,170], k1:[22.4,177], o1:[17.4,159], stn:"勝浦"},
+  {name:"白浜（南房総）", pref:"千葉県", region:"関東", lat:34.90, lng:139.90, msl:100, m2:[37.3,148], s2:[17.2,174], k1:[24.2,178], o1:[16.9,157], stn:"館山"},
+  {name:"千倉", pref:"千葉県", region:"関東", lat:34.96, lng:139.96, msl:100, m2:[37.3,148], s2:[17.2,174], k1:[24.2,178], o1:[16.9,157], stn:"館山"},
+  {name:"岩井", pref:"千葉県", region:"関東", lat:35.10, lng:139.78, msl:100, m2:[37.3,148], s2:[17.2,174], k1:[24.2,178], o1:[16.9,157], stn:"館山"},
+  {name:"富浦", pref:"千葉県", region:"関東", lat:35.06, lng:139.87, msl:100, m2:[37.3,148], s2:[17.2,174], k1:[24.2,178], o1:[16.9,157], stn:"館山"},
+  {name:"金谷", pref:"千葉県", region:"関東", lat:35.17, lng:139.80, msl:100, m2:[37.3,148], s2:[17.2,174], k1:[24.2,178], o1:[16.9,157], stn:"館山"},
+  {name:"木更津", pref:"千葉県", region:"関東", lat:35.38, lng:139.92, msl:120, m2:[47.9,153], s2:[23.6,181], k1:[25.2,179], o1:[19.7,161], stn:"千葉港"},
+  {name:"富津", pref:"千葉県", region:"関東", lat:35.33, lng:139.87, msl:120, m2:[47.9,153], s2:[23.6,181], k1:[25.2,179], o1:[19.7,161], stn:"千葉港"},
+  {name:"船橋", pref:"千葉県", region:"関東", lat:35.68, lng:139.97, msl:120, m2:[47.9,153], s2:[23.6,181], k1:[25.2,179], o1:[19.7,161], stn:"千葉港"},
+  {name:"浦安", pref:"千葉県", region:"関東", lat:35.65, lng:139.90, msl:120, m2:[47.7,154], s2:[23.6,182], k1:[25.1,179], o1:[19.6,160], stn:"東京"},
+  {name:"東京", pref:"東京都", region:"関東", lat:35.65, lng:139.77, msl:120, m2:[47.7,154], s2:[23.6,182], k1:[25.1,179], o1:[19.6,160], stn:"東京"},
+  {name:"大島（元町）", pref:"東京都", region:"関東", lat:34.75, lng:139.36, msl:100, m2:[37.3,148], s2:[17.2,174], k1:[24.2,178], o1:[16.9,157], stn:"館山"},
+  {name:"新島", pref:"東京都", region:"関東", lat:34.38, lng:139.26, msl:100, m2:[37.3,148], s2:[17.2,174], k1:[24.2,178], o1:[16.9,157], stn:"館山"},
+  {name:"神津島", pref:"東京都", region:"関東", lat:34.21, lng:139.14, msl:95, m2:[34.0,145], s2:[16.2,173], k1:[22.9,175], o1:[17.9,157], stn:"小田原"},
+  {name:"三宅島", pref:"東京都", region:"関東", lat:34.08, lng:139.53, msl:95, m2:[34.0,145], s2:[16.2,173], k1:[22.9,175], o1:[17.9,157], stn:"小田原"},
+  {name:"八丈島", pref:"東京都", region:"関東", lat:33.11, lng:139.79, msl:95, m2:[34.0,145], s2:[16.2,173], k1:[22.9,175], o1:[17.9,157], stn:"小田原"},
+  {name:"横浜", pref:"神奈川県", region:"関東", lat:35.45, lng:139.65, msl:115, m2:[44.0,152], s2:[21.7,180], k1:[24.5,178], o1:[19.2,160], stn:"横浜"},
+  {name:"横須賀", pref:"神奈川県", region:"関東", lat:35.29, lng:139.67, msl:110, m2:[40.8,152], s2:[20.0,180], k1:[24.0,178], o1:[18.9,160], stn:"横須賀"},
+  {name:"三浦（城ヶ島）", pref:"神奈川県", region:"関東", lat:35.13, lng:139.62, msl:93, m2:[35.8,147], s2:[16.9,174], k1:[23.1,177], o1:[18.1,158], stn:"油壺"},
+  {name:"小田原", pref:"神奈川県", region:"関東", lat:35.23, lng:139.16, msl:95, m2:[34.0,145], s2:[16.2,173], k1:[22.9,175], o1:[17.9,157], stn:"小田原"},
+  {name:"真鶴", pref:"神奈川県", region:"関東", lat:35.16, lng:139.14, msl:95, m2:[34.0,145], s2:[16.2,173], k1:[22.9,175], o1:[17.9,157], stn:"小田原"},
+  {name:"川崎", pref:"神奈川県", region:"関東", lat:35.49, lng:139.72, msl:115, m2:[44.0,152], s2:[21.7,180], k1:[24.5,178], o1:[19.2,160], stn:"横浜"},
+  {name:"金沢（横浜・柴）", pref:"神奈川県", region:"関東", lat:35.34, lng:139.64, msl:115, m2:[44.0,152], s2:[21.7,180], k1:[24.5,178], o1:[19.2,160], stn:"横浜"},
+  {name:"久里浜", pref:"神奈川県", region:"関東", lat:35.22, lng:139.71, msl:110, m2:[40.8,152], s2:[20.0,180], k1:[24.0,178], o1:[18.9,160], stn:"横須賀"},
+  {name:"長井", pref:"神奈川県", region:"関東", lat:35.20, lng:139.60, msl:93, m2:[35.8,147], s2:[16.9,174], k1:[23.1,177], o1:[18.1,158], stn:"油壺"},
+  {name:"佐島", pref:"神奈川県", region:"関東", lat:35.22, lng:139.59, msl:93, m2:[35.8,147], s2:[16.9,174], k1:[23.1,177], o1:[18.1,158], stn:"油壺"},
+  {name:"葉山", pref:"神奈川県", region:"関東", lat:35.26, lng:139.58, msl:110, m2:[40.8,152], s2:[20.0,180], k1:[24.0,178], o1:[18.9,160], stn:"横須賀"},
+  {name:"江ノ島", pref:"神奈川県", region:"関東", lat:35.30, lng:139.48, msl:110, m2:[40.8,152], s2:[20.0,180], k1:[24.0,178], o1:[18.9,160], stn:"横須賀"},
+  {name:"平塚", pref:"神奈川県", region:"関東", lat:35.31, lng:139.35, msl:95, m2:[34.0,145], s2:[16.2,173], k1:[22.9,175], o1:[17.9,157], stn:"小田原"},
+  {name:"福浦（湯河原）", pref:"神奈川県", region:"関東", lat:35.15, lng:139.10, msl:95, m2:[34.0,145], s2:[16.2,173], k1:[22.9,175], o1:[17.9,157], stn:"小田原"},
+  {name:"新潟", pref:"新潟県", region:"中部", lat:37.93, lng:139.06, msl:17, m2:[5.5,89], s2:[2.0,119], k1:[5.3,349], o1:[5.4,324], stn:"新潟西港"},
+  {name:"柏崎", pref:"新潟県", region:"中部", lat:37.37, lng:138.55, msl:21, m2:[5.5,88], s2:[2.0,116], k1:[5.4,348], o1:[5.4,323], stn:"柏崎"},
+  {name:"直江津", pref:"新潟県", region:"中部", lat:37.18, lng:138.24, msl:19, m2:[5.9,82], s2:[2.1,111], k1:[5.3,345], o1:[5.3,320], stn:"直江津"},
+  {name:"両津（佐渡）", pref:"新潟県", region:"中部", lat:38.08, lng:138.43, msl:19, m2:[5.9,82], s2:[2.1,111], k1:[5.3,345], o1:[5.3,320], stn:"直江津"},
+  {name:"小木（佐渡）", pref:"新潟県", region:"中部", lat:37.81, lng:138.28, msl:19, m2:[5.9,82], s2:[2.1,111], k1:[5.3,345], o1:[5.3,320], stn:"直江津"},
+  {name:"相川（佐渡）", pref:"新潟県", region:"中部", lat:38.03, lng:138.24, msl:19, m2:[5.9,82], s2:[2.1,111], k1:[5.3,345], o1:[5.3,320], stn:"直江津"},
+  {name:"寺泊", pref:"新潟県", region:"中部", lat:37.64, lng:138.77, msl:21, m2:[5.5,88], s2:[2.0,116], k1:[5.4,348], o1:[5.4,323], stn:"柏崎"},
+  {name:"出雲崎", pref:"新潟県", region:"中部", lat:37.54, lng:138.71, msl:21, m2:[5.5,88], s2:[2.0,116], k1:[5.4,348], o1:[5.4,323], stn:"柏崎"},
+  {name:"瀬波（村上）", pref:"新潟県", region:"中部", lat:38.22, lng:139.45, msl:17, m2:[5.5,89], s2:[2.0,119], k1:[5.3,349], o1:[5.4,324], stn:"新潟西港"},
+  {name:"粟島", pref:"新潟県", region:"中部", lat:38.47, lng:139.26, msl:21, m2:[5.2,94], s2:[2.0,126], k1:[5.3,351], o1:[5.5,325], stn:"酒田"},
+  {name:"富山（伏木）", pref:"富山県", region:"中部", lat:36.79, lng:137.06, msl:20, m2:[5.8,82], s2:[2.1,107], k1:[5.4,345], o1:[5.3,321], stn:"伏木富山"},
+  {name:"氷見", pref:"富山県", region:"中部", lat:36.86, lng:136.99, msl:20, m2:[5.8,82], s2:[2.1,107], k1:[5.4,345], o1:[5.3,321], stn:"伏木富山"},
+  {name:"新湊", pref:"富山県", region:"中部", lat:36.78, lng:137.10, msl:20, m2:[5.8,82], s2:[2.1,107], k1:[5.4,345], o1:[5.3,321], stn:"伏木富山"},
+  {name:"滑川", pref:"富山県", region:"中部", lat:36.77, lng:137.34, msl:20, m2:[5.8,82], s2:[2.1,107], k1:[5.4,345], o1:[5.3,321], stn:"伏木富山"},
+  {name:"魚津", pref:"富山県", region:"中部", lat:36.82, lng:137.41, msl:20, m2:[5.8,82], s2:[2.1,107], k1:[5.4,345], o1:[5.3,321], stn:"伏木富山"},
+  {name:"生地（黒部）", pref:"富山県", region:"中部", lat:36.87, lng:137.43, msl:20, m2:[5.8,82], s2:[2.1,107], k1:[5.4,345], o1:[5.3,321], stn:"伏木富山"},
+  {name:"宮崎（朝日）", pref:"富山県", region:"中部", lat:36.95, lng:137.60, msl:20, m2:[5.8,82], s2:[2.1,107], k1:[5.4,345], o1:[5.3,321], stn:"伏木富山"},
+  {name:"七尾", pref:"石川県", region:"中部", lat:37.05, lng:136.97, msl:20, m2:[6.1,84], s2:[2.2,109], k1:[5.3,347], o1:[5.4,322], stn:"七尾"},
+  {name:"珠洲", pref:"石川県", region:"中部", lat:37.44, lng:137.36, msl:20, m2:[5.6,81], s2:[2.0,107], k1:[5.5,346], o1:[5.4,320], stn:"能登"},
+  {name:"輪島", pref:"石川県", region:"中部", lat:37.39, lng:136.9, msl:20, m2:[5.7,80], s2:[2.0,103], k1:[5.5,346], o1:[5.4,320], stn:"輪島"},
+  {name:"金沢", pref:"石川県", region:"中部", lat:36.6, lng:136.6, msl:20, m2:[5.6,76], s2:[2.0,98], k1:[5.3,345], o1:[5.4,318], stn:"金沢"},
+  {name:"橋立（加賀）", pref:"石川県", region:"中部", lat:36.14, lng:136.30, msl:18, m2:[5.6,76], s2:[1.9,98], k1:[5.2,345], o1:[5.2,318], stn:"三国"},
+  {name:"安宅（小松）", pref:"石川県", region:"中部", lat:36.42, lng:136.42, msl:20, m2:[5.6,76], s2:[2.0,98], k1:[5.3,345], o1:[5.4,318], stn:"金沢"},
+  {name:"穴水", pref:"石川県", region:"中部", lat:37.23, lng:137.07, msl:20, m2:[6.1,84], s2:[2.2,109], k1:[5.3,347], o1:[5.4,322], stn:"七尾"},
+  {name:"能登島", pref:"石川県", region:"中部", lat:37.13, lng:137.00, msl:20, m2:[6.1,84], s2:[2.2,109], k1:[5.3,347], o1:[5.4,322], stn:"七尾"},
+  {name:"宇出津", pref:"石川県", region:"中部", lat:37.30, lng:137.15, msl:20, m2:[5.6,81], s2:[2.0,107], k1:[5.5,346], o1:[5.4,320], stn:"能登"},
+  {name:"小木（能登）", pref:"石川県", region:"中部", lat:37.28, lng:137.22, msl:20, m2:[5.6,81], s2:[2.0,107], k1:[5.5,346], o1:[5.4,320], stn:"能登"},
+  {name:"富来", pref:"石川県", region:"中部", lat:37.14, lng:136.74, msl:20, m2:[5.7,80], s2:[2.0,103], k1:[5.5,346], o1:[5.4,320], stn:"輪島"},
+  {name:"門前", pref:"石川県", region:"中部", lat:37.29, lng:136.78, msl:20, m2:[5.7,80], s2:[2.0,103], k1:[5.5,346], o1:[5.4,320], stn:"輪島"},
+  {name:"三国", pref:"福井県", region:"中部", lat:36.22, lng:136.15, msl:18, m2:[5.6,76], s2:[1.9,98], k1:[5.2,345], o1:[5.2,318], stn:"三国"},
+  {name:"敦賀", pref:"福井県", region:"中部", lat:35.66, lng:136.07, msl:18, m2:[5.7,75], s2:[2.1,96], k1:[5.1,343], o1:[5.2,316], stn:"敦賀"},
+  {name:"越前", pref:"福井県", region:"中部", lat:35.98, lng:135.95, msl:18, m2:[5.6,76], s2:[1.9,98], k1:[5.2,345], o1:[5.2,318], stn:"三国"},
+  {name:"小浜", pref:"福井県", region:"中部", lat:35.5, lng:135.75, msl:19, m2:[6.2,71], s2:[2.3,90], k1:[5.3,342], o1:[5.4,315], stn:"舞鶴"},
+  {name:"鷹巣（福井）", pref:"福井県", region:"中部", lat:36.11, lng:136.04, msl:18, m2:[5.6,76], s2:[1.9,98], k1:[5.2,345], o1:[5.2,318], stn:"三国"},
+  {name:"高浜", pref:"福井県", region:"中部", lat:35.49, lng:135.55, msl:19, m2:[6.2,71], s2:[2.3,90], k1:[5.3,342], o1:[5.4,315], stn:"舞鶴"},
+  {name:"大島（おおい）", pref:"福井県", region:"中部", lat:35.53, lng:135.62, msl:19, m2:[6.2,71], s2:[2.3,90], k1:[5.3,342], o1:[5.4,315], stn:"舞鶴"},
+  {name:"早瀬（美浜）", pref:"福井県", region:"中部", lat:35.60, lng:135.90, msl:18, m2:[5.7,75], s2:[2.1,96], k1:[5.1,343], o1:[5.2,316], stn:"敦賀"},
+  {name:"常神", pref:"福井県", region:"中部", lat:35.61, lng:135.81, msl:18, m2:[5.7,75], s2:[2.1,96], k1:[5.1,343], o1:[5.2,316], stn:"敦賀"},
+  {name:"沼津", pref:"静岡県", region:"中部", lat:35.08, lng:138.85, msl:100, m2:[40.7,168], s2:[18.7,193], k1:[20.3,179], o1:[15.0,162], stn:"内浦"},
+  {name:"清水", pref:"静岡県", region:"中部", lat:35.01, lng:138.49, msl:95, m2:[38.7,167], s2:[18.2,192], k1:[21.0,180], o1:[15.5,161], stn:"清水港"},
+  {name:"焼津", pref:"静岡県", region:"中部", lat:34.87, lng:138.32, msl:95, m2:[40.2,165], s2:[18.8,190], k1:[22.9,183], o1:[17.3,161], stn:"焼津"},
+  {name:"御前崎", pref:"静岡県", region:"中部", lat:34.6, lng:138.09, msl:100, m2:[40.7,166], s2:[18.8,192], k1:[23.2,185], o1:[17.8,164], stn:"御前崎"},
+  {name:"舞阪（浜名湖）", pref:"静岡県", region:"中部", lat:34.68, lng:137.61, msl:70, m2:[31.7,179], s2:[14.0,203], k1:[17.0,193], o1:[12.4,173], stn:"舞阪"},
+  {name:"熱海", pref:"静岡県", region:"中部", lat:35.10, lng:139.08, msl:95, m2:[34.0,145], s2:[16.2,173], k1:[22.9,175], o1:[17.9,157], stn:"小田原"},
+  {name:"伊東", pref:"静岡県", region:"中部", lat:34.97, lng:139.09, msl:95, m2:[34.0,145], s2:[16.2,173], k1:[22.9,175], o1:[17.9,157], stn:"小田原"},
+  {name:"稲取", pref:"静岡県", region:"中部", lat:34.77, lng:139.06, msl:95, m2:[34.0,145], s2:[16.2,173], k1:[22.9,175], o1:[17.9,157], stn:"小田原"},
+  {name:"下田", pref:"静岡県", region:"中部", lat:34.67, lng:138.95, msl:100, m2:[40.7,168], s2:[18.7,193], k1:[20.3,179], o1:[15.0,162], stn:"内浦"},
+  {name:"松崎", pref:"静岡県", region:"中部", lat:34.75, lng:138.78, msl:100, m2:[40.7,168], s2:[18.7,193], k1:[20.3,179], o1:[15.0,162], stn:"内浦"},
+  {name:"土肥", pref:"静岡県", region:"中部", lat:34.90, lng:138.80, msl:100, m2:[40.7,168], s2:[18.7,193], k1:[20.3,179], o1:[15.0,162], stn:"内浦"},
+  {name:"戸田", pref:"静岡県", region:"中部", lat:34.97, lng:138.78, msl:100, m2:[40.7,168], s2:[18.7,193], k1:[20.3,179], o1:[15.0,162], stn:"内浦"},
+  {name:"由比", pref:"静岡県", region:"中部", lat:35.10, lng:138.57, msl:95, m2:[38.7,167], s2:[18.2,192], k1:[21.0,180], o1:[15.5,161], stn:"清水港"},
+  {name:"用宗", pref:"静岡県", region:"中部", lat:34.93, lng:138.37, msl:95, m2:[38.7,167], s2:[18.2,192], k1:[21.0,180], o1:[15.5,161], stn:"清水港"},
+  {name:"大井川", pref:"静岡県", region:"中部", lat:34.79, lng:138.29, msl:95, m2:[40.2,165], s2:[18.8,190], k1:[22.9,183], o1:[17.3,161], stn:"焼津"},
+  {name:"相良", pref:"静岡県", region:"中部", lat:34.68, lng:138.20, msl:100, m2:[40.7,166], s2:[18.8,192], k1:[23.2,185], o1:[17.8,164], stn:"御前崎"},
+  {name:"新居", pref:"静岡県", region:"中部", lat:34.68, lng:137.56, msl:70, m2:[31.7,179], s2:[14.0,203], k1:[17.0,193], o1:[12.4,173], stn:"舞阪"},
+  {name:"伊良湖", pref:"愛知県", region:"中部", lat:34.58, lng:137.02, msl:105, m2:[44.2,168], s2:[20.3,192], k1:[22.1,183], o1:[16.4,163], stn:"赤羽根"},
+  {name:"名古屋", pref:"愛知県", region:"中部", lat:35.09, lng:136.88, msl:140, m2:[64.7,178], s2:[30.4,204], k1:[24.0,186], o1:[17.8,167], stn:"名古屋"},
+  {name:"蒲郡", pref:"愛知県", region:"中部", lat:34.80, lng:137.22, msl:105, m2:[44.2,168], s2:[20.3,192], k1:[22.1,183], o1:[16.4,163], stn:"赤羽根"},
+  {name:"豊橋", pref:"愛知県", region:"中部", lat:34.78, lng:137.36, msl:105, m2:[44.2,168], s2:[20.3,192], k1:[22.1,183], o1:[16.4,163], stn:"赤羽根"},
+  {name:"師崎", pref:"愛知県", region:"中部", lat:34.70, lng:136.97, msl:105, m2:[44.2,168], s2:[20.3,192], k1:[22.1,183], o1:[16.4,163], stn:"赤羽根"},
+  {name:"篠島", pref:"愛知県", region:"中部", lat:34.68, lng:137.00, msl:105, m2:[44.2,168], s2:[20.3,192], k1:[22.1,183], o1:[16.4,163], stn:"赤羽根"},
+  {name:"日間賀島", pref:"愛知県", region:"中部", lat:34.71, lng:137.01, msl:105, m2:[44.2,168], s2:[20.3,192], k1:[22.1,183], o1:[16.4,163], stn:"赤羽根"},
+  {name:"豊浜", pref:"愛知県", region:"中部", lat:34.71, lng:136.93, msl:105, m2:[44.2,168], s2:[20.3,192], k1:[22.1,183], o1:[16.4,163], stn:"赤羽根"},
+  {name:"内海", pref:"愛知県", region:"中部", lat:34.74, lng:136.90, msl:105, m2:[44.2,168], s2:[20.3,192], k1:[22.1,183], o1:[16.4,163], stn:"赤羽根"},
+  {name:"常滑", pref:"愛知県", region:"中部", lat:34.89, lng:136.83, msl:140, m2:[64.7,178], s2:[30.4,204], k1:[24.0,186], o1:[17.8,167], stn:"名古屋"},
+  {name:"一色", pref:"愛知県", region:"中部", lat:34.80, lng:137.03, msl:105, m2:[44.2,168], s2:[20.3,192], k1:[22.1,183], o1:[16.4,163], stn:"赤羽根"},
+  {name:"四日市", pref:"三重県", region:"中部", lat:34.95, lng:136.65, msl:130, m2:[62.7,177], s2:[29.4,203], k1:[23.9,186], o1:[17.7,166], stn:"四日市港"},
+  {name:"鳥羽", pref:"三重県", region:"中部", lat:34.48, lng:136.84, msl:120, m2:[54.4,178], s2:[25.4,204], k1:[23.2,188], o1:[17.2,167], stn:"鳥羽"},
+  {name:"尾鷲", pref:"三重県", region:"中部", lat:34.07, lng:136.2, msl:104, m2:[43.6,170], s2:[19.7,194], k1:[22.2,186], o1:[17.1,166], stn:"尾鷲"},
+  {name:"波切（大王崎）", pref:"三重県", region:"近畿", lat:34.27, lng:136.79, msl:120, m2:[54.4,178], s2:[25.4,204], k1:[23.2,188], o1:[17.2,167], stn:"鳥羽"},
+  {name:"尾鷲（近畿）", pref:"三重県", region:"近畿", lat:34.07, lng:136.2, msl:104, m2:[43.6,170], s2:[19.7,194], k1:[22.2,186], o1:[17.1,166], stn:"尾鷲"},
+  {name:"桑名", pref:"三重県", region:"中部", lat:35.06, lng:136.69, msl:130, m2:[62.7,177], s2:[29.4,203], k1:[23.9,186], o1:[17.7,166], stn:"四日市港"},
+  {name:"白子（鈴鹿）", pref:"三重県", region:"中部", lat:34.83, lng:136.59, msl:130, m2:[62.7,177], s2:[29.4,203], k1:[23.9,186], o1:[17.7,166], stn:"四日市港"},
+  {name:"津", pref:"三重県", region:"中部", lat:34.72, lng:136.52, msl:130, m2:[62.7,177], s2:[29.4,203], k1:[23.9,186], o1:[17.7,166], stn:"四日市港"},
+  {name:"松阪", pref:"三重県", region:"中部", lat:34.60, lng:136.54, msl:120, m2:[54.4,178], s2:[25.4,204], k1:[23.2,188], o1:[17.2,167], stn:"鳥羽"},
+  {name:"安乗", pref:"三重県", region:"中部", lat:34.36, lng:136.91, msl:120, m2:[54.4,178], s2:[25.4,204], k1:[23.2,188], o1:[17.2,167], stn:"鳥羽"},
+  {name:"的矢", pref:"三重県", region:"中部", lat:34.37, lng:136.81, msl:120, m2:[54.4,178], s2:[25.4,204], k1:[23.2,188], o1:[17.2,167], stn:"鳥羽"},
+  {name:"賢島", pref:"三重県", region:"中部", lat:34.31, lng:136.82, msl:120, m2:[54.4,178], s2:[25.4,204], k1:[23.2,188], o1:[17.2,167], stn:"鳥羽"},
+  {name:"浜島", pref:"三重県", region:"中部", lat:34.30, lng:136.75, msl:120, m2:[54.4,178], s2:[25.4,204], k1:[23.2,188], o1:[17.2,167], stn:"鳥羽"},
+  {name:"宿田曽", pref:"三重県", region:"中部", lat:34.27, lng:136.55, msl:120, m2:[54.4,178], s2:[25.4,204], k1:[23.2,188], o1:[17.2,167], stn:"鳥羽"},
+  {name:"紀伊長島", pref:"三重県", region:"中部", lat:34.21, lng:136.35, msl:104, m2:[43.6,170], s2:[19.7,194], k1:[22.2,186], o1:[17.1,166], stn:"尾鷲"},
+  {name:"九鬼", pref:"三重県", region:"中部", lat:34.06, lng:136.18, msl:104, m2:[43.6,170], s2:[19.7,194], k1:[22.2,186], o1:[17.1,166], stn:"尾鷲"},
+  {name:"木本（熊野）", pref:"三重県", region:"中部", lat:33.89, lng:136.10, msl:104, m2:[43.6,170], s2:[19.7,194], k1:[22.2,186], o1:[17.1,166], stn:"尾鷲"},
+  {name:"舞鶴", pref:"京都府", region:"近畿", lat:35.48, lng:135.33, msl:19, m2:[6.2,71], s2:[2.3,90], k1:[5.3,342], o1:[5.4,315], stn:"舞鶴"},
+  {name:"久美浜", pref:"京都府", region:"近畿", lat:35.60, lng:134.90, msl:19, m2:[6.2,71], s2:[2.3,90], k1:[5.3,342], o1:[5.4,315], stn:"舞鶴"},
+  {name:"網野", pref:"京都府", region:"近畿", lat:35.68, lng:135.02, msl:19, m2:[6.2,71], s2:[2.3,90], k1:[5.3,342], o1:[5.4,315], stn:"舞鶴"},
+  {name:"間人", pref:"京都府", region:"近畿", lat:35.74, lng:135.10, msl:19, m2:[6.2,71], s2:[2.3,90], k1:[5.3,342], o1:[5.4,315], stn:"舞鶴"},
+  {name:"伊根", pref:"京都府", region:"近畿", lat:35.68, lng:135.27, msl:19, m2:[6.2,71], s2:[2.3,90], k1:[5.3,342], o1:[5.4,315], stn:"舞鶴"},
+  {name:"宮津", pref:"京都府", region:"近畿", lat:35.53, lng:135.20, msl:19, m2:[6.2,71], s2:[2.3,90], k1:[5.3,342], o1:[5.4,315], stn:"舞鶴"},
+  {name:"大阪", pref:"大阪府", region:"近畿", lat:34.65, lng:135.42, msl:95, m2:[29.9,215], s2:[16.9,228], k1:[26.0,204], o1:[19.5,181], stn:"大阪"},
+  {name:"淡輪（岬）", pref:"大阪府", region:"近畿", lat:34.34, lng:135.18, msl:111, m2:[43.9,188], s2:[21.2,209], k1:[24.0,192], o1:[18.4,171], stn:"和歌山"},
+  {name:"深日", pref:"大阪府", region:"近畿", lat:34.32, lng:135.15, msl:111, m2:[43.9,188], s2:[21.2,209], k1:[24.0,192], o1:[18.4,171], stn:"和歌山"},
+  {name:"泉佐野", pref:"大阪府", region:"近畿", lat:34.43, lng:135.32, msl:95, m2:[29.9,215], s2:[16.9,228], k1:[26.0,204], o1:[19.5,181], stn:"大阪"},
+  {name:"岸和田", pref:"大阪府", region:"近畿", lat:34.46, lng:135.37, msl:95, m2:[29.9,215], s2:[16.9,228], k1:[26.0,204], o1:[19.5,181], stn:"大阪"},
+  {name:"堺", pref:"大阪府", region:"近畿", lat:34.58, lng:135.47, msl:95, m2:[29.9,215], s2:[16.9,228], k1:[26.0,204], o1:[19.5,181], stn:"大阪"},
+  {name:"洲本", pref:"兵庫県", region:"近畿", lat:34.34, lng:134.9, msl:95, m2:[28.9,193], s2:[16.3,214], k1:[23.4,203], o1:[17.7,182], stn:"洲本"},
+  {name:"神戸", pref:"兵庫県", region:"近畿", lat:34.68, lng:135.19, msl:95, m2:[28.4,216], s2:[16.1,228], k1:[25.6,204], o1:[19.2,181], stn:"神戸"},
+  {name:"明石", pref:"兵庫県", region:"近畿", lat:34.64, lng:134.99, msl:95, m2:[28.4,216], s2:[16.1,228], k1:[25.6,204], o1:[19.2,181], stn:"神戸"},
+  {name:"江井ヶ島", pref:"兵庫県", region:"近畿", lat:34.68, lng:134.92, msl:95, m2:[28.4,216], s2:[16.1,228], k1:[25.6,204], o1:[19.2,181], stn:"神戸"},
+  {name:"妻鹿（姫路）", pref:"兵庫県", region:"近畿", lat:34.79, lng:134.67, msl:95, m2:[28.4,216], s2:[16.1,228], k1:[25.6,204], o1:[19.2,181], stn:"神戸"},
+  {name:"室津（たつの）", pref:"兵庫県", region:"近畿", lat:34.78, lng:134.54, msl:95, m2:[28.4,216], s2:[16.1,228], k1:[25.6,204], o1:[19.2,181], stn:"神戸"},
+  {name:"赤穂", pref:"兵庫県", region:"近畿", lat:34.72, lng:134.39, msl:95, m2:[28.9,193], s2:[16.3,214], k1:[23.4,203], o1:[17.7,182], stn:"洲本"},
+  {name:"家島", pref:"兵庫県", region:"近畿", lat:34.67, lng:134.53, msl:95, m2:[28.4,216], s2:[16.1,228], k1:[25.6,204], o1:[19.2,181], stn:"神戸"},
+  {name:"岩屋（淡路）", pref:"兵庫県", region:"近畿", lat:34.59, lng:135.02, msl:95, m2:[28.4,216], s2:[16.1,228], k1:[25.6,204], o1:[19.2,181], stn:"神戸"},
+  {name:"富島", pref:"兵庫県", region:"近畿", lat:34.55, lng:134.95, msl:95, m2:[28.9,193], s2:[16.3,214], k1:[23.4,203], o1:[17.7,182], stn:"洲本"},
+  {name:"室津（淡路）", pref:"兵庫県", region:"近畿", lat:34.55, lng:134.90, msl:95, m2:[28.9,193], s2:[16.3,214], k1:[23.4,203], o1:[17.7,182], stn:"洲本"},
+  {name:"由良（淡路）", pref:"兵庫県", region:"近畿", lat:34.29, lng:134.95, msl:95, m2:[28.9,193], s2:[16.3,214], k1:[23.4,203], o1:[17.7,182], stn:"洲本"},
+  {name:"福良", pref:"兵庫県", region:"近畿", lat:34.25, lng:134.72, msl:95, m2:[28.9,193], s2:[16.3,214], k1:[23.4,203], o1:[17.7,182], stn:"洲本"},
+  {name:"津居山（豊岡）", pref:"兵庫県", region:"近畿", lat:35.65, lng:134.83, msl:19, m2:[6.2,71], s2:[2.3,90], k1:[5.3,342], o1:[5.4,315], stn:"舞鶴"},
+  {name:"竹野", pref:"兵庫県", region:"近畿", lat:35.65, lng:134.76, msl:19, m2:[6.2,71], s2:[2.3,90], k1:[5.3,342], o1:[5.4,315], stn:"舞鶴"},
+  {name:"香住", pref:"兵庫県", region:"近畿", lat:35.64, lng:134.63, msl:19, m2:[6.2,71], s2:[2.3,90], k1:[5.3,342], o1:[5.4,315], stn:"舞鶴"},
+  {name:"加太", pref:"和歌山県", region:"近畿", lat:34.27, lng:135.07, msl:111, m2:[43.9,188], s2:[21.2,209], k1:[24.0,192], o1:[18.4,171], stn:"和歌山"},
+  {name:"和歌山", pref:"和歌山県", region:"近畿", lat:34.22, lng:135.15, msl:111, m2:[43.9,188], s2:[21.2,209], k1:[24.0,192], o1:[18.4,171], stn:"和歌山"},
+  {name:"田辺", pref:"和歌山県", region:"近畿", lat:33.73, lng:135.38, msl:110, m2:[47.6,172], s2:[21.5,197], k1:[21.9,189], o1:[16.9,168], stn:"白浜"},
+  {name:"白浜", pref:"和歌山県", region:"近畿", lat:33.69, lng:135.33, msl:110, m2:[47.6,172], s2:[21.5,197], k1:[21.9,189], o1:[16.9,168], stn:"白浜"},
+  {name:"串本", pref:"和歌山県", region:"近畿", lat:33.47, lng:135.78, msl:105, m2:[45.8,173], s2:[20.5,196], k1:[21.8,187], o1:[16.4,167], stn:"串本"},
+  {name:"那智勝浦", pref:"和歌山県", region:"近畿", lat:33.64, lng:135.94, msl:105, m2:[45.4,171], s2:[20.4,196], k1:[21.4,187], o1:[16.4,168], stn:"浦神"},
+  {name:"和歌山・由良", pref:"和歌山県", region:"近畿", lat:34.03, lng:135.13, msl:111, m2:[43.9,188], s2:[21.2,209], k1:[24.0,192], o1:[18.4,171], stn:"和歌山"},
+  {name:"冷水（海南）", pref:"和歌山県", region:"近畿", lat:34.15, lng:135.20, msl:111, m2:[43.9,188], s2:[21.2,209], k1:[24.0,192], o1:[18.4,171], stn:"和歌山"},
+  {name:"下津", pref:"和歌山県", region:"近畿", lat:34.11, lng:135.15, msl:111, m2:[43.9,188], s2:[21.2,209], k1:[24.0,192], o1:[18.4,171], stn:"和歌山"},
+  {name:"湯浅", pref:"和歌山県", region:"近畿", lat:34.03, lng:135.18, msl:111, m2:[43.9,188], s2:[21.2,209], k1:[24.0,192], o1:[18.4,171], stn:"和歌山"},
+  {name:"箕島", pref:"和歌山県", region:"近畿", lat:34.07, lng:135.12, msl:111, m2:[43.9,188], s2:[21.2,209], k1:[24.0,192], o1:[18.4,171], stn:"和歌山"},
+  {name:"御坊", pref:"和歌山県", region:"近畿", lat:33.89, lng:135.15, msl:110, m2:[47.6,172], s2:[21.5,197], k1:[21.9,189], o1:[16.9,168], stn:"白浜"},
+  {name:"印南", pref:"和歌山県", region:"近畿", lat:33.82, lng:135.20, msl:110, m2:[47.6,172], s2:[21.5,197], k1:[21.9,189], o1:[16.9,168], stn:"白浜"},
+  {name:"南部（みなべ）", pref:"和歌山県", region:"近畿", lat:33.77, lng:135.32, msl:110, m2:[47.6,172], s2:[21.5,197], k1:[21.9,189], o1:[16.9,168], stn:"白浜"},
+  {name:"太地", pref:"和歌山県", region:"近畿", lat:33.59, lng:135.94, msl:105, m2:[45.4,171], s2:[20.4,196], k1:[21.4,187], o1:[16.4,168], stn:"浦神"},
+  {name:"古座", pref:"和歌山県", region:"近畿", lat:33.52, lng:135.83, msl:105, m2:[45.8,173], s2:[20.5,196], k1:[21.8,187], o1:[16.4,167], stn:"串本"},
+  {name:"すさみ", pref:"和歌山県", region:"近畿", lat:33.55, lng:135.50, msl:110, m2:[47.6,172], s2:[21.5,197], k1:[21.9,189], o1:[16.9,168], stn:"白浜"},
+  {name:"境港", pref:"鳥取県", region:"中国", lat:35.55, lng:133.27, msl:17, m2:[5.5,69], s2:[2.0,82], k1:[4.9,343], o1:[4.6,312], stn:"境"},
+  {name:"浦富（岩美）", pref:"鳥取県", region:"中国", lat:35.58, lng:134.33, msl:19, m2:[6.2,71], s2:[2.3,90], k1:[5.3,342], o1:[5.4,315], stn:"舞鶴"},
+  {name:"賀露（鳥取）", pref:"鳥取県", region:"中国", lat:35.54, lng:134.18, msl:19, m2:[6.2,71], s2:[2.3,90], k1:[5.3,342], o1:[5.4,315], stn:"舞鶴"},
+  {name:"青谷", pref:"鳥取県", region:"中国", lat:35.51, lng:133.99, msl:19, m2:[6.2,71], s2:[2.3,90], k1:[5.3,342], o1:[5.4,315], stn:"舞鶴"},
+  {name:"泊（湯梨浜）", pref:"鳥取県", region:"中国", lat:35.51, lng:133.93, msl:19, m2:[6.2,71], s2:[2.3,90], k1:[5.3,342], o1:[5.4,315], stn:"舞鶴"},
+  {name:"赤崎", pref:"鳥取県", region:"中国", lat:35.51, lng:133.64, msl:19, m2:[6.2,71], s2:[2.3,90], k1:[5.3,342], o1:[5.4,315], stn:"舞鶴"},
+  {name:"淀江", pref:"鳥取県", region:"中国", lat:35.43, lng:133.33, msl:17, m2:[5.5,69], s2:[2.0,82], k1:[4.9,343], o1:[4.6,312], stn:"境"},
+  {name:"皆生", pref:"鳥取県", region:"中国", lat:35.47, lng:133.36, msl:17, m2:[5.5,69], s2:[2.0,82], k1:[4.9,343], o1:[4.6,312], stn:"境"},
+  {name:"出雲（大社）", pref:"島根県", region:"中国", lat:35.4, lng:132.67, msl:17, m2:[5.5,69], s2:[2.0,82], k1:[4.9,343], o1:[4.6,312], stn:"境"},
+  {name:"浜田", pref:"島根県", region:"中国", lat:34.9, lng:132.07, msl:29, m2:[7.9,354], s2:[3.9,3], k1:[7.4,353], o1:[9.0,326], stn:"浜田"},
+  {name:"益田", pref:"島根県", region:"中国", lat:34.67, lng:131.85, msl:40, m2:[12.1,329], s2:[6.2,345], k1:[9.2,338], o1:[10.6,310], stn:"須佐"},
+  {name:"美保関", pref:"島根県", region:"中国", lat:35.56, lng:133.30, msl:17, m2:[5.5,69], s2:[2.0,82], k1:[4.9,343], o1:[4.6,312], stn:"境"},
+  {name:"七類", pref:"島根県", region:"中国", lat:35.57, lng:133.23, msl:17, m2:[5.5,69], s2:[2.0,82], k1:[4.9,343], o1:[4.6,312], stn:"境"},
+  {name:"恵曇", pref:"島根県", region:"中国", lat:35.53, lng:132.97, msl:17, m2:[5.5,69], s2:[2.0,82], k1:[4.9,343], o1:[4.6,312], stn:"境"},
+  {name:"小伊津", pref:"島根県", region:"中国", lat:35.43, lng:132.68, msl:17, m2:[5.5,69], s2:[2.0,82], k1:[4.9,343], o1:[4.6,312], stn:"境"},
+  {name:"日御碕", pref:"島根県", region:"中国", lat:35.43, lng:132.63, msl:17, m2:[5.5,69], s2:[2.0,82], k1:[4.9,343], o1:[4.6,312], stn:"境"},
+  {name:"江津", pref:"島根県", region:"中国", lat:35.01, lng:132.22, msl:29, m2:[7.9,354], s2:[3.9,3], k1:[7.4,353], o1:[9.0,326], stn:"浜田"},
+  {name:"三隅", pref:"島根県", region:"中国", lat:34.78, lng:131.88, msl:40, m2:[12.1,329], s2:[6.2,345], k1:[9.2,338], o1:[10.6,310], stn:"須佐"},
+  {name:"須佐", pref:"島根県", region:"中国", lat:34.62, lng:131.60, msl:40, m2:[12.1,329], s2:[6.2,345], k1:[9.2,338], o1:[10.6,310], stn:"須佐"},
+  {name:"西郷（隠岐）", pref:"島根県", region:"中国", lat:36.21, lng:133.33, msl:17, m2:[5.5,69], s2:[2.0,82], k1:[4.9,343], o1:[4.6,312], stn:"境"},
+  {name:"日生", pref:"岡山県", region:"中国", lat:34.74, lng:134.27, msl:130, m2:[60.1,321], s2:[18.9,339], k1:[30.8,229], o1:[22.4,205], stn:"三蟠"},
+  {name:"牛窓", pref:"岡山県", region:"中国", lat:34.63, lng:134.16, msl:130, m2:[60.1,321], s2:[18.9,339], k1:[30.8,229], o1:[22.4,205], stn:"三蟠"},
+  {name:"玉島（倉敷）", pref:"岡山県", region:"中国", lat:34.53, lng:133.65, msl:200, m2:[108.2,312], s2:[40.9,344], k1:[32.7,232], o1:[23.7,208], stn:"糸崎"},
+  {name:"下津井", pref:"岡山県", region:"中国", lat:34.44, lng:133.80, msl:200, m2:[108.2,312], s2:[40.9,344], k1:[32.7,232], o1:[23.7,208], stn:"糸崎"},
+  {name:"宝伝", pref:"岡山県", region:"中国", lat:34.66, lng:134.23, msl:130, m2:[60.1,321], s2:[18.9,339], k1:[30.8,229], o1:[22.4,205], stn:"三蟠"},
+  {name:"虫明", pref:"岡山県", region:"中国", lat:34.65, lng:134.26, msl:130, m2:[60.1,321], s2:[18.9,339], k1:[30.8,229], o1:[22.4,205], stn:"三蟠"},
+  {name:"頭島", pref:"岡山県", region:"中国", lat:34.73, lng:134.28, msl:130, m2:[60.1,321], s2:[18.9,339], k1:[30.8,229], o1:[22.4,205], stn:"三蟠"},
+  {name:"広島（宇品）", pref:"広島県", region:"中国", lat:34.35, lng:132.45, msl:200, m2:[101.5,278], s2:[42.1,308], k1:[30.9,217], o1:[22.6,195], stn:"広島"},
+  {name:"呉", pref:"広島県", region:"中国", lat:34.23, lng:132.55, msl:200, m2:[103.1,279], s2:[42.8,308], k1:[31.1,217], o1:[22.8,195], stn:"呉"},
+  {name:"尾道", pref:"広島県", region:"中国", lat:34.4, lng:133.2, msl:200, m2:[108.2,312], s2:[40.9,344], k1:[32.7,232], o1:[23.7,208], stn:"糸崎"},
+  {name:"福山", pref:"広島県", region:"中国", lat:34.48, lng:133.36, msl:200, m2:[108.2,312], s2:[40.9,344], k1:[32.7,232], o1:[23.7,208], stn:"糸崎"},
+  {name:"三原", pref:"広島県", region:"中国", lat:34.40, lng:133.08, msl:200, m2:[108.2,312], s2:[40.9,344], k1:[32.7,232], o1:[23.7,208], stn:"糸崎"},
+  {name:"忠海", pref:"広島県", region:"中国", lat:34.34, lng:132.99, msl:200, m2:[108.2,312], s2:[40.9,344], k1:[32.7,232], o1:[23.7,208], stn:"糸崎"},
+  {name:"竹原", pref:"広島県", region:"中国", lat:34.34, lng:132.91, msl:200, m2:[108.2,312], s2:[40.9,344], k1:[32.7,232], o1:[23.7,208], stn:"糸崎"},
+  {name:"安芸津", pref:"広島県", region:"中国", lat:34.32, lng:132.82, msl:200, m2:[103.1,279], s2:[42.8,308], k1:[31.1,217], o1:[22.8,195], stn:"呉"},
+  {name:"大崎上島", pref:"広島県", region:"中国", lat:34.24, lng:132.87, msl:200, m2:[103.1,279], s2:[42.8,308], k1:[31.1,217], o1:[22.8,195], stn:"呉"},
+  {name:"音戸", pref:"広島県", region:"中国", lat:34.19, lng:132.53, msl:200, m2:[103.1,279], s2:[42.8,308], k1:[31.1,217], o1:[22.8,195], stn:"呉"},
+  {name:"大竹", pref:"広島県", region:"中国", lat:34.22, lng:132.23, msl:200, m2:[101.5,278], s2:[42.1,308], k1:[30.9,217], o1:[22.6,195], stn:"広島"},
+  {name:"宮島口", pref:"広島県", region:"中国", lat:34.31, lng:132.30, msl:200, m2:[101.5,278], s2:[42.1,308], k1:[30.9,217], o1:[22.6,195], stn:"広島"},
+  {name:"因島", pref:"広島県", region:"中国", lat:34.31, lng:133.19, msl:200, m2:[108.2,312], s2:[40.9,344], k1:[32.7,232], o1:[23.7,208], stn:"糸崎"},
+  {name:"瀬戸田", pref:"広島県", region:"中国", lat:34.30, lng:133.08, msl:200, m2:[108.2,312], s2:[40.9,344], k1:[32.7,232], o1:[23.7,208], stn:"糸崎"},
+  {name:"萩", pref:"山口県", region:"中国", lat:34.42, lng:131.4, msl:48, m2:[15.6,316], s2:[7.8,335], k1:[9.7,327], o1:[11.1,301], stn:"萩"},
+  {name:"仙崎", pref:"山口県", region:"中国", lat:34.38, lng:131.2, msl:48, m2:[15.6,316], s2:[7.8,335], k1:[9.7,327], o1:[11.1,301], stn:"萩"},
+  {name:"下関", pref:"山口県", region:"中国", lat:33.96, lng:130.93, msl:130, m2:[65.7,260], s2:[29.7,290], k1:[16.2,234], o1:[13.8,221], stn:"門司"},
+  {name:"宇部", pref:"山口県", region:"中国", lat:33.95, lng:131.25, msl:210, m2:[103.5,255], s2:[45.3,284], k1:[29.7,209], o1:[22.2,188], stn:"宇部"},
+  {name:"徳山", pref:"山口県", region:"中国", lat:34.03, lng:131.81, msl:180, m2:[88.0,252], s2:[37.7,281], k1:[28.4,208], o1:[21.0,186], stn:"徳山"},
+  {name:"柳井", pref:"山口県", region:"中国", lat:33.96, lng:132.1, msl:180, m2:[88.0,252], s2:[37.7,281], k1:[28.4,208], o1:[21.0,186], stn:"徳山"},
+  {name:"岩国", pref:"山口県", region:"中国", lat:34.16, lng:132.23, msl:200, m2:[101.5,278], s2:[42.1,308], k1:[30.9,217], o1:[22.6,195], stn:"広島"},
+  {name:"久賀（周防大島）", pref:"山口県", region:"中国", lat:33.93, lng:132.23, msl:180, m2:[88.0,252], s2:[37.7,281], k1:[28.4,208], o1:[21.0,186], stn:"徳山"},
+  {name:"光", pref:"山口県", region:"中国", lat:33.97, lng:131.94, msl:180, m2:[88.0,252], s2:[37.7,281], k1:[28.4,208], o1:[21.0,186], stn:"徳山"},
+  {name:"笠戸島", pref:"山口県", region:"中国", lat:33.99, lng:131.85, msl:180, m2:[88.0,252], s2:[37.7,281], k1:[28.4,208], o1:[21.0,186], stn:"徳山"},
+  {name:"三田尻（防府）", pref:"山口県", region:"中国", lat:34.04, lng:131.58, msl:180, m2:[88.0,252], s2:[37.7,281], k1:[28.4,208], o1:[21.0,186], stn:"徳山"},
+  {name:"秋穂", pref:"山口県", region:"中国", lat:34.02, lng:131.42, msl:210, m2:[103.5,255], s2:[45.3,284], k1:[29.7,209], o1:[22.2,188], stn:"宇部"},
+  {name:"床波", pref:"山口県", region:"中国", lat:33.97, lng:131.30, msl:210, m2:[103.5,255], s2:[45.3,284], k1:[29.7,209], o1:[22.2,188], stn:"宇部"},
+  {name:"小野田", pref:"山口県", region:"中国", lat:33.98, lng:131.18, msl:210, m2:[103.5,255], s2:[45.3,284], k1:[29.7,209], o1:[22.2,188], stn:"宇部"},
+  {name:"長府", pref:"山口県", region:"中国", lat:33.99, lng:130.99, msl:130, m2:[65.7,260], s2:[29.7,290], k1:[16.2,234], o1:[13.8,221], stn:"門司"},
+  {name:"角島", pref:"山口県", region:"中国", lat:34.36, lng:130.85, msl:130, m2:[65.7,260], s2:[29.7,290], k1:[16.2,234], o1:[13.8,221], stn:"門司"},
+  {name:"特牛", pref:"山口県", region:"中国", lat:34.30, lng:130.96, msl:130, m2:[65.7,260], s2:[29.7,290], k1:[16.2,234], o1:[13.8,221], stn:"門司"},
+  {name:"上関", pref:"山口県", region:"中国", lat:33.83, lng:132.11, msl:180, m2:[88.0,252], s2:[37.7,281], k1:[28.4,208], o1:[21.0,186], stn:"徳山"},
+  {name:"徳島（小松島）", pref:"徳島県", region:"四国", lat:34.01, lng:134.59, msl:101, m2:[41.7,179], s2:[20.1,204], k1:[22.2,194], o1:[17.2,173], stn:"小松島"},
+  {name:"阿南", pref:"徳島県", region:"四国", lat:33.92, lng:134.68, msl:110, m2:[44.3,174], s2:[21.0,199], k1:[22.3,192], o1:[16.9,171], stn:"橘"},
+  {name:"牟岐", pref:"徳島県", region:"四国", lat:33.67, lng:134.42, msl:108, m2:[48.0,173], s2:[22.2,198], k1:[19.3,184], o1:[16.0,170], stn:"日和佐"},
+  {name:"宍喰", pref:"徳島県", region:"四国", lat:33.56, lng:134.3, msl:109, m2:[47.9,170], s2:[21.3,195], k1:[21.1,187], o1:[16.4,167], stn:"甲浦"},
+  {name:"亀浦（鳴門）", pref:"徳島県", region:"四国", lat:34.23, lng:134.61, msl:101, m2:[41.7,179], s2:[20.1,204], k1:[22.2,194], o1:[17.2,173], stn:"小松島"},
+  {name:"撫養", pref:"徳島県", region:"四国", lat:34.18, lng:134.61, msl:101, m2:[41.7,179], s2:[20.1,204], k1:[22.2,194], o1:[17.2,173], stn:"小松島"},
+  {name:"椿泊", pref:"徳島県", region:"四国", lat:33.90, lng:134.68, msl:110, m2:[44.3,174], s2:[21.0,199], k1:[22.3,192], o1:[16.9,171], stn:"橘"},
+  {name:"日和佐", pref:"徳島県", region:"四国", lat:33.73, lng:134.53, msl:108, m2:[48.0,173], s2:[22.2,198], k1:[19.3,184], o1:[16.0,170], stn:"日和佐"},
+  {name:"由岐", pref:"徳島県", region:"四国", lat:33.79, lng:134.60, msl:110, m2:[44.3,174], s2:[21.0,199], k1:[22.3,192], o1:[16.9,171], stn:"橘"},
+  {name:"海部", pref:"徳島県", region:"四国", lat:33.60, lng:134.35, msl:109, m2:[47.9,170], s2:[21.3,195], k1:[21.1,187], o1:[16.4,167], stn:"甲浦"},
+  {name:"高松", pref:"香川県", region:"四国", lat:34.35, lng:134.05, msl:140, m2:[66.6,325], s2:[20.8,348], k1:[30.9,230], o1:[22.6,206], stn:"高松"},
+  {name:"坂出", pref:"香川県", region:"四国", lat:34.34, lng:133.86, msl:180, m2:[89.9,325], s2:[31.0,356], k1:[32.1,234], o1:[23.4,210], stn:"与島"},
+  {name:"引田", pref:"香川県", region:"四国", lat:34.21, lng:134.41, msl:140, m2:[66.6,325], s2:[20.8,348], k1:[30.9,230], o1:[22.6,206], stn:"高松"},
+  {name:"三本松", pref:"香川県", region:"四国", lat:34.24, lng:134.34, msl:140, m2:[66.6,325], s2:[20.8,348], k1:[30.9,230], o1:[22.6,206], stn:"高松"},
+  {name:"津田", pref:"香川県", region:"四国", lat:34.29, lng:134.24, msl:140, m2:[66.6,325], s2:[20.8,348], k1:[30.9,230], o1:[22.6,206], stn:"高松"},
+  {name:"志度", pref:"香川県", region:"四国", lat:34.32, lng:134.17, msl:140, m2:[66.6,325], s2:[20.8,348], k1:[30.9,230], o1:[22.6,206], stn:"高松"},
+  {name:"庵治", pref:"香川県", region:"四国", lat:34.39, lng:134.13, msl:140, m2:[66.6,325], s2:[20.8,348], k1:[30.9,230], o1:[22.6,206], stn:"高松"},
+  {name:"直島", pref:"香川県", region:"四国", lat:34.46, lng:133.98, msl:140, m2:[66.6,325], s2:[20.8,348], k1:[30.9,230], o1:[22.6,206], stn:"高松"},
+  {name:"土庄（小豆島）", pref:"香川県", region:"四国", lat:34.48, lng:134.18, msl:140, m2:[66.6,325], s2:[20.8,348], k1:[30.9,230], o1:[22.6,206], stn:"高松"},
+  {name:"男木島", pref:"香川県", region:"四国", lat:34.43, lng:134.06, msl:140, m2:[66.6,325], s2:[20.8,348], k1:[30.9,230], o1:[22.6,206], stn:"高松"},
+  {name:"丸亀", pref:"香川県", region:"四国", lat:34.29, lng:133.79, msl:180, m2:[89.9,325], s2:[31.0,356], k1:[32.1,234], o1:[23.4,210], stn:"与島"},
+  {name:"宇多津", pref:"香川県", region:"四国", lat:34.31, lng:133.82, msl:180, m2:[89.9,325], s2:[31.0,356], k1:[32.1,234], o1:[23.4,210], stn:"与島"},
+  {name:"詫間", pref:"香川県", region:"四国", lat:34.23, lng:133.65, msl:180, m2:[89.9,325], s2:[31.0,356], k1:[32.1,234], o1:[23.4,210], stn:"与島"},
+  {name:"仁尾", pref:"香川県", region:"四国", lat:34.18, lng:133.63, msl:180, m2:[89.9,325], s2:[31.0,356], k1:[32.1,234], o1:[23.4,210], stn:"与島"},
+  {name:"観音寺", pref:"香川県", region:"四国", lat:34.12, lng:133.65, msl:180, m2:[89.9,325], s2:[31.0,356], k1:[32.1,234], o1:[23.4,210], stn:"与島"},
+  {name:"伊吹島", pref:"香川県", region:"四国", lat:34.13, lng:133.57, msl:180, m2:[89.9,325], s2:[31.0,356], k1:[32.1,234], o1:[23.4,210], stn:"与島"},
+  {name:"宇和島", pref:"愛媛県", region:"四国", lat:33.22, lng:132.55, msl:130, m2:[57.2,209], s2:[24.4,234], k1:[24.6,195], o1:[18.6,175], stn:"宇和島"},
+  {name:"八幡浜", pref:"愛媛県", region:"四国", lat:33.42, lng:132.42, msl:130, m2:[57.2,209], s2:[24.4,234], k1:[24.6,195], o1:[18.6,175], stn:"宇和島"},
+  {name:"三崎（佐田岬）", pref:"愛媛県", region:"四国", lat:33.43, lng:132.12, msl:130, m2:[58.3,243], s2:[24.2,271], k1:[25.5,207], o1:[19.2,185], stn:"大分"},
+  {name:"松山", pref:"愛媛県", region:"四国", lat:33.85, lng:132.7, msl:190, m2:[99.1,264], s2:[40.9,292], k1:[30.6,208], o1:[22.4,186], stn:"松山"},
+  {name:"今治", pref:"愛媛県", region:"四国", lat:34.07, lng:132.99, msl:200, m2:[99.7,313], s2:[37.2,347], k1:[31.7,234], o1:[22.9,211], stn:"今治"},
+  {name:"新居浜", pref:"愛媛県", region:"四国", lat:33.98, lng:133.28, msl:200, m2:[110.7,319], s2:[41.3,354], k1:[32.7,236], o1:[23.8,213], stn:"新居浜"},
+  {name:"川之江", pref:"愛媛県", region:"四国", lat:34.02, lng:133.65, msl:200, m2:[110.7,319], s2:[41.3,354], k1:[32.7,236], o1:[23.8,213], stn:"新居浜"},
+  {name:"三島（四国中央）", pref:"愛媛県", region:"四国", lat:34.00, lng:133.58, msl:200, m2:[110.7,319], s2:[41.3,354], k1:[32.7,236], o1:[23.8,213], stn:"新居浜"},
+  {name:"壬生川", pref:"愛媛県", region:"四国", lat:33.95, lng:133.18, msl:200, m2:[110.7,319], s2:[41.3,354], k1:[32.7,236], o1:[23.8,213], stn:"新居浜"},
+  {name:"菊間", pref:"愛媛県", region:"四国", lat:34.03, lng:132.85, msl:200, m2:[99.7,313], s2:[37.2,347], k1:[31.7,234], o1:[22.9,211], stn:"今治"},
+  {name:"波止浜", pref:"愛媛県", region:"四国", lat:34.08, lng:132.97, msl:200, m2:[99.7,313], s2:[37.2,347], k1:[31.7,234], o1:[22.9,211], stn:"今治"},
+  {name:"伯方", pref:"愛媛県", region:"四国", lat:34.23, lng:133.08, msl:200, m2:[99.7,313], s2:[37.2,347], k1:[31.7,234], o1:[22.9,211], stn:"今治"},
+  {name:"弓削", pref:"愛媛県", region:"四国", lat:34.26, lng:133.20, msl:200, m2:[99.7,313], s2:[37.2,347], k1:[31.7,234], o1:[22.9,211], stn:"今治"},
+  {name:"三津浜", pref:"愛媛県", region:"四国", lat:33.86, lng:132.71, msl:190, m2:[99.1,264], s2:[40.9,292], k1:[30.6,208], o1:[22.4,186], stn:"松山"},
+  {name:"長浜（大洲）", pref:"愛媛県", region:"四国", lat:33.60, lng:132.48, msl:130, m2:[57.2,209], s2:[24.4,234], k1:[24.6,195], o1:[18.6,175], stn:"宇和島"},
+  {name:"下灘", pref:"愛媛県", region:"四国", lat:33.65, lng:132.60, msl:190, m2:[99.1,264], s2:[40.9,292], k1:[30.6,208], o1:[22.4,186], stn:"松山"},
+  {name:"伊方", pref:"愛媛県", region:"四国", lat:33.49, lng:132.31, msl:130, m2:[57.2,209], s2:[24.4,234], k1:[24.6,195], o1:[18.6,175], stn:"宇和島"},
+  {name:"吉田（宇和島）", pref:"愛媛県", region:"四国", lat:33.27, lng:132.54, msl:130, m2:[57.2,209], s2:[24.4,234], k1:[24.6,195], o1:[18.6,175], stn:"宇和島"},
+  {name:"遊子", pref:"愛媛県", region:"四国", lat:33.13, lng:132.57, msl:130, m2:[57.2,209], s2:[24.4,234], k1:[24.6,195], o1:[18.6,175], stn:"宇和島"},
+  {name:"明浜", pref:"愛媛県", region:"四国", lat:33.28, lng:132.42, msl:130, m2:[57.2,209], s2:[24.4,234], k1:[24.6,195], o1:[18.6,175], stn:"宇和島"},
+  {name:"三瓶", pref:"愛媛県", region:"四国", lat:33.43, lng:132.43, msl:130, m2:[57.2,209], s2:[24.4,234], k1:[24.6,195], o1:[18.6,175], stn:"宇和島"},
+  {name:"室戸", pref:"高知県", region:"四国", lat:33.25, lng:134.15, msl:110, m2:[49.0,173], s2:[21.6,197], k1:[22.1,188], o1:[16.8,168], stn:"室戸岬"},
+  {name:"高知", pref:"高知県", region:"四国", lat:33.5, lng:133.57, msl:108, m2:[49.3,173], s2:[21.9,198], k1:[21.8,189], o1:[16.8,170], stn:"高知"},
+  {name:"土佐清水", pref:"高知県", region:"四国", lat:32.78, lng:132.95, msl:112, m2:[51.2,174], s2:[22.6,198], k1:[22.2,189], o1:[17.1,169], stn:"土佐清水"},
+  {name:"宿毛", pref:"高知県", region:"四国", lat:32.93, lng:132.72, msl:117, m2:[53.4,179], s2:[22.9,204], k1:[21.5,190], o1:[17.3,171], stn:"片島"},
+  {name:"安芸", pref:"高知県", region:"四国", lat:33.50, lng:133.91, msl:110, m2:[49.0,173], s2:[21.6,197], k1:[22.1,188], o1:[16.8,168], stn:"室戸岬"},
+  {name:"奈半利", pref:"高知県", region:"四国", lat:33.42, lng:134.02, msl:110, m2:[49.0,173], s2:[21.6,197], k1:[22.1,188], o1:[16.8,168], stn:"室戸岬"},
+  {name:"佐喜浜", pref:"高知県", region:"四国", lat:33.39, lng:134.20, msl:110, m2:[49.0,173], s2:[21.6,197], k1:[22.1,188], o1:[16.8,168], stn:"室戸岬"},
+  {name:"夜須", pref:"高知県", region:"四国", lat:33.54, lng:133.57, msl:108, m2:[49.3,173], s2:[21.9,198], k1:[21.8,189], o1:[16.8,170], stn:"高知"},
+  {name:"宇佐", pref:"高知県", region:"四国", lat:33.43, lng:133.45, msl:108, m2:[49.3,173], s2:[21.9,198], k1:[21.8,189], o1:[16.8,170], stn:"高知"},
+  {name:"須崎", pref:"高知県", region:"四国", lat:33.39, lng:133.28, msl:108, m2:[49.3,173], s2:[21.9,198], k1:[21.8,189], o1:[16.8,170], stn:"高知"},
+  {name:"久礼", pref:"高知県", region:"四国", lat:33.33, lng:133.23, msl:108, m2:[49.3,173], s2:[21.9,198], k1:[21.8,189], o1:[16.8,170], stn:"高知"},
+  {name:"佐賀（黒潮）", pref:"高知県", region:"四国", lat:33.08, lng:133.10, msl:112, m2:[51.2,174], s2:[22.6,198], k1:[22.2,189], o1:[17.1,169], stn:"土佐清水"},
+  {name:"柏島", pref:"高知県", region:"四国", lat:32.78, lng:132.83, msl:117, m2:[53.4,179], s2:[22.9,204], k1:[21.5,190], o1:[17.3,171], stn:"片島"},
+  {name:"沖の島（宿毛）", pref:"高知県", region:"四国", lat:32.88, lng:132.55, msl:117, m2:[53.4,179], s2:[22.9,204], k1:[21.5,190], o1:[17.3,171], stn:"片島"},
+  {name:"足摺岬", pref:"高知県", region:"四国", lat:32.72, lng:132.95, msl:112, m2:[51.2,174], s2:[22.6,198], k1:[22.2,189], o1:[17.1,169], stn:"土佐清水"},
+  {name:"博多", pref:"福岡県", region:"九州", lat:33.61, lng:130.4, msl:110, m2:[50.2,279], s2:[24.0,303], k1:[14.8,266], o1:[14.0,248], stn:"博多"},
+  {name:"宗像（神湊）", pref:"福岡県", region:"九州", lat:33.96, lng:130.48, msl:80, m2:[35.0,284], s2:[16.9,309], k1:[12.0,285], o1:[12.4,265], stn:"南風泊"},
+  {name:"糸島（岐志）", pref:"福岡県", region:"九州", lat:33.62, lng:130.18, msl:110, m2:[50.2,279], s2:[24.0,303], k1:[14.8,266], o1:[14.0,248], stn:"博多"},
+  {name:"門司（北九州）", pref:"福岡県", region:"九州", lat:33.96, lng:130.96, msl:130, m2:[65.7,260], s2:[29.7,290], k1:[16.2,234], o1:[13.8,221], stn:"門司"},
+  {name:"若松", pref:"福岡県", region:"九州", lat:33.90, lng:130.81, msl:110, m2:[50.2,279], s2:[24.0,303], k1:[14.8,266], o1:[14.0,248], stn:"博多"},
+  {name:"芦屋", pref:"福岡県", region:"九州", lat:33.90, lng:130.66, msl:110, m2:[50.2,279], s2:[24.0,303], k1:[14.8,266], o1:[14.0,248], stn:"博多"},
+  {name:"鐘崎", pref:"福岡県", region:"九州", lat:33.89, lng:130.54, msl:80, m2:[35.0,284], s2:[16.9,309], k1:[12.0,285], o1:[12.4,265], stn:"南風泊"},
+  {name:"大島（宗像）", pref:"福岡県", region:"九州", lat:33.90, lng:130.42, msl:80, m2:[35.0,284], s2:[16.9,309], k1:[12.0,285], o1:[12.4,265], stn:"南風泊"},
+  {name:"玄界島", pref:"福岡県", region:"九州", lat:33.69, lng:130.24, msl:110, m2:[50.2,279], s2:[24.0,303], k1:[14.8,266], o1:[14.0,248], stn:"博多"},
+  {name:"志賀島", pref:"福岡県", region:"九州", lat:33.67, lng:130.30, msl:110, m2:[50.2,279], s2:[24.0,303], k1:[14.8,266], o1:[14.0,248], stn:"博多"},
+  {name:"能古島", pref:"福岡県", region:"九州", lat:33.61, lng:130.30, msl:110, m2:[50.2,279], s2:[24.0,303], k1:[14.8,266], o1:[14.0,248], stn:"博多"},
+  {name:"芥屋", pref:"福岡県", region:"九州", lat:33.61, lng:130.12, msl:110, m2:[50.2,279], s2:[24.0,303], k1:[14.8,266], o1:[14.0,248], stn:"博多"},
+  {name:"深江（二丈）", pref:"福岡県", region:"九州", lat:33.52, lng:130.14, msl:110, m2:[50.2,279], s2:[24.0,303], k1:[14.8,266], o1:[14.0,248], stn:"博多"},
+  {name:"唐津", pref:"佐賀県", region:"九州", lat:33.47, lng:129.96, msl:118, m2:[55.4,272], s2:[26.4,296], k1:[15.9,255], o1:[14.4,238], stn:"唐津"},
+  {name:"呼子", pref:"佐賀県", region:"九州", lat:33.54, lng:129.9, msl:127, m2:[63.3,268], s2:[29.8,292], k1:[18.2,244], o1:[15.8,226], stn:"仮屋"},
+  {name:"伊万里", pref:"佐賀県", region:"九州", lat:33.27, lng:129.88, msl:165, m2:[81.2,240], s2:[36.8,265], k1:[24.4,214], o1:[19.1,194], stn:"佐世保"},
+  {name:"値賀咲（玄海）", pref:"佐賀県", region:"九州", lat:33.58, lng:129.85, msl:127, m2:[63.3,268], s2:[29.8,292], k1:[18.2,244], o1:[15.8,226], stn:"仮屋"},
+  {name:"湊（唐津）", pref:"佐賀県", region:"九州", lat:33.50, lng:129.95, msl:118, m2:[55.4,272], s2:[26.4,296], k1:[15.9,255], o1:[14.4,238], stn:"唐津"},
+  {name:"神集島", pref:"佐賀県", region:"九州", lat:33.52, lng:130.02, msl:118, m2:[55.4,272], s2:[26.4,296], k1:[15.9,255], o1:[14.4,238], stn:"唐津"},
+  {name:"大浦（唐津）", pref:"佐賀県", region:"九州", lat:33.44, lng:130.06, msl:118, m2:[55.4,272], s2:[26.4,296], k1:[15.9,255], o1:[14.4,238], stn:"唐津"},
+  {name:"太良", pref:"佐賀県", region:"九州", lat:32.96, lng:130.18, msl:165, m2:[81.2,240], s2:[36.8,265], k1:[24.4,214], o1:[19.1,194], stn:"佐世保"},
+  {name:"佐世保", pref:"長崎県", region:"九州", lat:33.16, lng:129.72, msl:165, m2:[81.2,240], s2:[36.8,265], k1:[24.4,214], o1:[19.1,194], stn:"佐世保"},
+  {name:"平戸", pref:"長崎県", region:"九州", lat:33.37, lng:129.55, msl:155, m2:[76.5,249], s2:[35.0,273], k1:[22.3,221], o1:[17.9,202], stn:"平戸瀬戸"},
+  {name:"長崎", pref:"長崎県", region:"九州", lat:32.74, lng:129.87, msl:164, m2:[80.3,229], s2:[36.0,254], k1:[25.7,207], o1:[20.0,187], stn:"長崎"},
+  {name:"福江（五島）", pref:"長崎県", region:"九州", lat:32.69, lng:128.84, msl:159, m2:[75.1,231], s2:[34.2,256], k1:[24.4,207], o1:[18.9,187], stn:"福江"},
+  {name:"壱岐（郷ノ浦）", pref:"長崎県", region:"九州", lat:33.75, lng:129.69, msl:127, m2:[60.8,264], s2:[28.7,289], k1:[15.4,239], o1:[13.3,223], stn:"郷ノ浦"},
+  {name:"対馬（厳原）", pref:"長崎県", region:"九州", lat:34.2, lng:129.29, msl:93, m2:[50.7,253], s2:[24.1,279], k1:[8.3,207], o1:[6.2,200], stn:"厳原"},
+  {name:"島原", pref:"長崎県", region:"九州", lat:32.78, lng:130.27, msl:194, m2:[98.4,248], s2:[42.2,281], k1:[26.6,216], o1:[20.9,196], stn:"口之津"},
+  {name:"松浦", pref:"長崎県", region:"九州", lat:33.34, lng:129.71, msl:165, m2:[81.2,240], s2:[36.8,265], k1:[24.4,214], o1:[19.1,194], stn:"佐世保"},
+  {name:"福島（松浦）", pref:"長崎県", region:"九州", lat:33.37, lng:129.82, msl:155, m2:[76.5,249], s2:[35.0,273], k1:[22.3,221], o1:[17.9,202], stn:"平戸瀬戸"},
+  {name:"生月", pref:"長崎県", region:"九州", lat:33.39, lng:129.43, msl:155, m2:[76.5,249], s2:[35.0,273], k1:[22.3,221], o1:[17.9,202], stn:"平戸瀬戸"},
+  {name:"相浦", pref:"長崎県", region:"九州", lat:33.19, lng:129.66, msl:165, m2:[81.2,240], s2:[36.8,265], k1:[24.4,214], o1:[19.1,194], stn:"佐世保"},
+  {name:"早岐", pref:"長崎県", region:"九州", lat:33.13, lng:129.80, msl:165, m2:[81.2,240], s2:[36.8,265], k1:[24.4,214], o1:[19.1,194], stn:"佐世保"},
+  {name:"大村", pref:"長崎県", region:"九州", lat:32.90, lng:129.96, msl:164, m2:[80.3,229], s2:[36.0,254], k1:[25.7,207], o1:[20.0,187], stn:"長崎"},
+  {name:"時津", pref:"長崎県", region:"九州", lat:32.83, lng:129.85, msl:164, m2:[80.3,229], s2:[36.0,254], k1:[25.7,207], o1:[20.0,187], stn:"長崎"},
+  {name:"伊王島", pref:"長崎県", region:"九州", lat:32.70, lng:129.78, msl:164, m2:[80.3,229], s2:[36.0,254], k1:[25.7,207], o1:[20.0,187], stn:"長崎"},
+  {name:"野母崎", pref:"長崎県", region:"九州", lat:32.59, lng:129.75, msl:164, m2:[80.3,229], s2:[36.0,254], k1:[25.7,207], o1:[20.0,187], stn:"長崎"},
+  {name:"茂木", pref:"長崎県", region:"九州", lat:32.75, lng:129.92, msl:164, m2:[80.3,229], s2:[36.0,254], k1:[25.7,207], o1:[20.0,187], stn:"長崎"},
+  {name:"瀬戸（西海）", pref:"長崎県", region:"九州", lat:32.93, lng:129.65, msl:165, m2:[81.2,240], s2:[36.8,265], k1:[24.4,214], o1:[19.1,194], stn:"佐世保"},
+  {name:"大島（西海）", pref:"長崎県", region:"九州", lat:32.99, lng:129.60, msl:165, m2:[81.2,240], s2:[36.8,265], k1:[24.4,214], o1:[19.1,194], stn:"佐世保"},
+  {name:"青方（上五島）", pref:"長崎県", region:"九州", lat:32.99, lng:129.05, msl:159, m2:[75.1,231], s2:[34.2,256], k1:[24.4,207], o1:[18.9,187], stn:"福江"},
+  {name:"奈良尾", pref:"長崎県", region:"九州", lat:32.86, lng:129.06, msl:159, m2:[75.1,231], s2:[34.2,256], k1:[24.4,207], o1:[18.9,187], stn:"福江"},
+  {name:"有川", pref:"長崎県", region:"九州", lat:32.98, lng:129.12, msl:159, m2:[75.1,231], s2:[34.2,256], k1:[24.4,207], o1:[18.9,187], stn:"福江"},
+  {name:"小値賀", pref:"長崎県", region:"九州", lat:33.19, lng:129.05, msl:159, m2:[75.1,231], s2:[34.2,256], k1:[24.4,207], o1:[18.9,187], stn:"福江"},
+  {name:"宇久", pref:"長崎県", region:"九州", lat:33.27, lng:129.13, msl:159, m2:[75.1,231], s2:[34.2,256], k1:[24.4,207], o1:[18.9,187], stn:"福江"},
+  {name:"比田勝（対馬）", pref:"長崎県", region:"九州", lat:34.71, lng:129.47, msl:93, m2:[50.7,253], s2:[24.1,279], k1:[8.3,207], o1:[6.2,200], stn:"厳原"},
+  {name:"佐須奈", pref:"長崎県", region:"九州", lat:34.65, lng:129.40, msl:93, m2:[50.7,253], s2:[24.1,279], k1:[8.3,207], o1:[6.2,200], stn:"厳原"},
+  {name:"勝本（壱岐）", pref:"長崎県", region:"九州", lat:33.85, lng:129.70, msl:127, m2:[60.8,264], s2:[28.7,289], k1:[15.4,239], o1:[13.3,223], stn:"郷ノ浦"},
+  {name:"芦辺", pref:"長崎県", region:"九州", lat:33.80, lng:129.76, msl:127, m2:[60.8,264], s2:[28.7,289], k1:[15.4,239], o1:[13.3,223], stn:"郷ノ浦"},
+  {name:"石田（壱岐）", pref:"長崎県", region:"九州", lat:33.75, lng:129.75, msl:127, m2:[60.8,264], s2:[28.7,289], k1:[15.4,239], o1:[13.3,223], stn:"郷ノ浦"},
+  {name:"熊本（三角）", pref:"熊本県", region:"九州", lat:32.61, lng:130.46, msl:221, m2:[118.6,250], s2:[52.1,284], k1:[27.3,217], o1:[21.0,197], stn:"三角"},
+  {name:"牛深（天草）", pref:"熊本県", region:"九州", lat:32.19, lng:130.05, msl:160, m2:[77.7,221], s2:[34.5,247], k1:[25.5,206], o1:[19.9,186], stn:"阿久根"},
+  {name:"八代", pref:"熊本県", region:"九州", lat:32.51, lng:130.60, msl:221, m2:[118.6,250], s2:[52.1,284], k1:[27.3,217], o1:[21.0,197], stn:"三角"},
+  {name:"日奈久", pref:"熊本県", region:"九州", lat:32.44, lng:130.58, msl:221, m2:[118.6,250], s2:[52.1,284], k1:[27.3,217], o1:[21.0,197], stn:"三角"},
+  {name:"水俣", pref:"熊本県", region:"九州", lat:32.21, lng:130.39, msl:160, m2:[77.7,221], s2:[34.5,247], k1:[25.5,206], o1:[19.9,186], stn:"阿久根"},
+  {name:"芦北（田浦）", pref:"熊本県", region:"九州", lat:32.30, lng:130.50, msl:160, m2:[77.7,221], s2:[34.5,247], k1:[25.5,206], o1:[19.9,186], stn:"阿久根"},
+  {name:"本渡", pref:"熊本県", region:"九州", lat:32.46, lng:130.18, msl:160, m2:[77.7,221], s2:[34.5,247], k1:[25.5,206], o1:[19.9,186], stn:"阿久根"},
+  {name:"佐伊津", pref:"熊本県", region:"九州", lat:32.48, lng:130.23, msl:160, m2:[77.7,221], s2:[34.5,247], k1:[25.5,206], o1:[19.9,186], stn:"阿久根"},
+  {name:"富岡（苓北）", pref:"熊本県", region:"九州", lat:32.51, lng:130.05, msl:160, m2:[77.7,221], s2:[34.5,247], k1:[25.5,206], o1:[19.9,186], stn:"阿久根"},
+  {name:"崎津", pref:"熊本県", region:"九州", lat:32.31, lng:130.02, msl:160, m2:[77.7,221], s2:[34.5,247], k1:[25.5,206], o1:[19.9,186], stn:"阿久根"},
+  {name:"大矢野", pref:"熊本県", region:"九州", lat:32.59, lng:130.43, msl:221, m2:[118.6,250], s2:[52.1,284], k1:[27.3,217], o1:[21.0,197], stn:"三角"},
+  {name:"松島（天草）", pref:"熊本県", region:"九州", lat:32.55, lng:130.36, msl:221, m2:[118.6,250], s2:[52.1,284], k1:[27.3,217], o1:[21.0,197], stn:"三角"},
+  {name:"佐伯", pref:"大分県", region:"九州", lat:32.96, lng:131.9, msl:105, m2:[44.1,203], s2:[19.1,226], k1:[22.9,198], o1:[17.8,178], stn:"佐伯"},
+  {name:"大分", pref:"大分県", region:"九州", lat:33.27, lng:131.69, msl:130, m2:[58.3,243], s2:[24.2,271], k1:[25.5,207], o1:[19.2,185], stn:"大分"},
+  {name:"別府", pref:"大分県", region:"九州", lat:33.28, lng:131.51, msl:130, m2:[58.5,242], s2:[24.3,270], k1:[25.5,206], o1:[19.2,184], stn:"別府"},
+  {name:"国東", pref:"大分県", region:"九州", lat:33.57, lng:131.73, msl:130, m2:[58.3,243], s2:[24.2,271], k1:[25.5,207], o1:[19.2,185], stn:"大分"},
+  {name:"安岐", pref:"大分県", region:"九州", lat:33.57, lng:131.80, msl:130, m2:[58.3,243], s2:[24.2,271], k1:[25.5,207], o1:[19.2,185], stn:"大分"},
+  {name:"姫島（大分）", pref:"大分県", region:"九州", lat:33.73, lng:131.66, msl:130, m2:[58.3,243], s2:[24.2,271], k1:[25.5,207], o1:[19.2,185], stn:"大分"},
+  {name:"日出", pref:"大分県", region:"九州", lat:33.37, lng:131.54, msl:130, m2:[58.5,242], s2:[24.3,270], k1:[25.5,206], o1:[19.2,184], stn:"別府"},
+  {name:"佐賀関", pref:"大分県", region:"九州", lat:33.25, lng:131.87, msl:130, m2:[58.3,243], s2:[24.2,271], k1:[25.5,207], o1:[19.2,185], stn:"大分"},
+  {name:"臼杵", pref:"大分県", region:"九州", lat:33.12, lng:131.80, msl:105, m2:[44.1,203], s2:[19.1,226], k1:[22.9,198], o1:[17.8,178], stn:"佐伯"},
+  {name:"津久見", pref:"大分県", region:"九州", lat:33.07, lng:131.86, msl:105, m2:[44.1,203], s2:[19.1,226], k1:[22.9,198], o1:[17.8,178], stn:"佐伯"},
+  {name:"蒲江", pref:"大分県", region:"九州", lat:32.79, lng:131.89, msl:105, m2:[44.1,203], s2:[19.1,226], k1:[22.9,198], o1:[17.8,178], stn:"佐伯"},
+  {name:"鶴見（佐伯）", pref:"大分県", region:"九州", lat:32.95, lng:132.06, msl:105, m2:[44.1,203], s2:[19.1,226], k1:[22.9,198], o1:[17.8,178], stn:"佐伯"},
+  {name:"油津", pref:"宮崎県", region:"九州", lat:31.58, lng:131.41, msl:116, m2:[51.9,174], s2:[22.8,198], k1:[22.5,191], o1:[17.5,170], stn:"油津"},
+  {name:"宮崎", pref:"宮崎県", region:"九州", lat:31.91, lng:131.44, msl:113, m2:[52.3,172], s2:[23.1,197], k1:[22.1,186], o1:[16.8,167], stn:"宮崎"},
+  {name:"細島", pref:"宮崎県", region:"九州", lat:32.42, lng:131.67, msl:106, m2:[51.3,176], s2:[22.1,200], k1:[20.9,189], o1:[16.2,169], stn:"細島"},
+  {name:"延岡（土々呂）", pref:"宮崎県", region:"九州", lat:32.65, lng:131.65, msl:106, m2:[51.3,176], s2:[22.1,200], k1:[20.9,189], o1:[16.2,169], stn:"細島"},
+  {name:"北浦", pref:"宮崎県", region:"九州", lat:32.68, lng:131.92, msl:106, m2:[51.3,176], s2:[22.1,200], k1:[20.9,189], o1:[16.2,169], stn:"細島"},
+  {name:"門川", pref:"宮崎県", region:"九州", lat:32.48, lng:131.65, msl:106, m2:[51.3,176], s2:[22.1,200], k1:[20.9,189], o1:[16.2,169], stn:"細島"},
+  {name:"美々津", pref:"宮崎県", region:"九州", lat:32.36, lng:131.62, msl:106, m2:[51.3,176], s2:[22.1,200], k1:[20.9,189], o1:[16.2,169], stn:"細島"},
+  {name:"都農", pref:"宮崎県", region:"九州", lat:32.26, lng:131.56, msl:113, m2:[52.3,172], s2:[23.1,197], k1:[22.1,186], o1:[16.8,167], stn:"宮崎"},
+  {name:"青島", pref:"宮崎県", region:"九州", lat:31.80, lng:131.47, msl:113, m2:[52.3,172], s2:[23.1,197], k1:[22.1,186], o1:[16.8,167], stn:"宮崎"},
+  {name:"内海（日南）", pref:"宮崎県", region:"九州", lat:31.75, lng:131.41, msl:113, m2:[52.3,172], s2:[23.1,197], k1:[22.1,186], o1:[16.8,167], stn:"宮崎"},
+  {name:"南郷", pref:"宮崎県", region:"九州", lat:31.53, lng:131.37, msl:116, m2:[51.9,174], s2:[22.8,198], k1:[22.5,191], o1:[17.5,170], stn:"油津"},
+  {name:"外浦", pref:"宮崎県", region:"九州", lat:31.49, lng:131.34, msl:116, m2:[51.9,174], s2:[22.8,198], k1:[22.5,191], o1:[17.5,170], stn:"油津"},
+  {name:"串間", pref:"宮崎県", region:"九州", lat:31.47, lng:131.23, msl:116, m2:[56.0,177], s2:[24.4,201], k1:[22.5,191], o1:[17.6,171], stn:"志布志"},
+  {name:"阿久根", pref:"鹿児島県", region:"九州", lat:32.02, lng:130.19, msl:160, m2:[77.7,221], s2:[34.5,247], k1:[25.5,206], o1:[19.9,186], stn:"阿久根"},
+  {name:"鹿児島", pref:"鹿児島県", region:"九州", lat:31.57, lng:130.56, msl:155, m2:[76.9,205], s2:[33.9,230], k1:[25.1,201], o1:[19.6,181], stn:"鹿児島"},
+  {name:"枕崎", pref:"鹿児島県", region:"九州", lat:31.27, lng:130.3, msl:150, m2:[69.5,204], s2:[30.5,230], k1:[24.6,200], o1:[19.2,180], stn:"枕崎"},
+  {name:"山川", pref:"鹿児島県", region:"九州", lat:31.22, lng:130.63, msl:142, m2:[68.6,193], s2:[29.9,218], k1:[25.1,195], o1:[19.6,175], stn:"大泊"},
+  {name:"志布志", pref:"鹿児島県", region:"九州", lat:31.47, lng:131.1, msl:116, m2:[56.0,177], s2:[24.4,201], k1:[22.5,191], o1:[17.6,171], stn:"志布志"},
+  {name:"内之浦", pref:"鹿児島県", region:"九州", lat:31.27, lng:131.08, msl:116, m2:[56.0,177], s2:[24.4,201], k1:[22.5,191], o1:[17.6,171], stn:"志布志"},
+  {name:"根占", pref:"鹿児島県", region:"九州", lat:31.22, lng:130.99, msl:116, m2:[56.0,177], s2:[24.4,201], k1:[22.5,191], o1:[17.6,171], stn:"志布志"},
+  {name:"佐多", pref:"鹿児島県", region:"九州", lat:31.00, lng:130.66, msl:142, m2:[68.6,193], s2:[29.9,218], k1:[25.1,195], o1:[19.6,175], stn:"大泊"},
+  {name:"指宿", pref:"鹿児島県", region:"九州", lat:31.24, lng:130.63, msl:142, m2:[68.6,193], s2:[29.9,218], k1:[25.1,195], o1:[19.6,175], stn:"大泊"},
+  {name:"喜入", pref:"鹿児島県", region:"九州", lat:31.39, lng:130.55, msl:155, m2:[76.9,205], s2:[33.9,230], k1:[25.1,201], o1:[19.6,181], stn:"鹿児島"},
+  {name:"桜島", pref:"鹿児島県", region:"九州", lat:31.59, lng:130.60, msl:155, m2:[76.9,205], s2:[33.9,230], k1:[25.1,201], o1:[19.6,181], stn:"鹿児島"},
+  {name:"垂水", pref:"鹿児島県", region:"九州", lat:31.49, lng:130.70, msl:155, m2:[76.9,205], s2:[33.9,230], k1:[25.1,201], o1:[19.6,181], stn:"鹿児島"},
+  {name:"古江（鹿屋）", pref:"鹿児島県", region:"九州", lat:31.40, lng:130.75, msl:155, m2:[76.9,205], s2:[33.9,230], k1:[25.1,201], o1:[19.6,181], stn:"鹿児島"},
+  {name:"出水", pref:"鹿児島県", region:"九州", lat:32.08, lng:130.33, msl:160, m2:[77.7,221], s2:[34.5,247], k1:[25.5,206], o1:[19.9,186], stn:"阿久根"},
+  {name:"長島（鹿児島）", pref:"鹿児島県", region:"九州", lat:32.20, lng:130.17, msl:160, m2:[77.7,221], s2:[34.5,247], k1:[25.5,206], o1:[19.9,186], stn:"阿久根"},
+  {name:"川内", pref:"鹿児島県", region:"九州", lat:31.83, lng:130.19, msl:160, m2:[77.7,221], s2:[34.5,247], k1:[25.5,206], o1:[19.9,186], stn:"阿久根"},
+  {name:"串木野", pref:"鹿児島県", region:"九州", lat:31.72, lng:130.27, msl:160, m2:[77.7,221], s2:[34.5,247], k1:[25.5,206], o1:[19.9,186], stn:"阿久根"},
+  {name:"吹上", pref:"鹿児島県", region:"九州", lat:31.53, lng:130.30, msl:150, m2:[69.5,204], s2:[30.5,230], k1:[24.6,200], o1:[19.2,180], stn:"枕崎"},
+  {name:"坊津", pref:"鹿児島県", region:"九州", lat:31.27, lng:130.22, msl:150, m2:[69.5,204], s2:[30.5,230], k1:[24.6,200], o1:[19.2,180], stn:"枕崎"},
+  {name:"笠沙", pref:"鹿児島県", region:"九州", lat:31.42, lng:130.12, msl:150, m2:[69.5,204], s2:[30.5,230], k1:[24.6,200], o1:[19.2,180], stn:"枕崎"},
+  {name:"西之表（種子島）", pref:"鹿児島県", region:"九州", lat:30.73, lng:130.99, msl:142, m2:[68.6,193], s2:[29.9,218], k1:[25.1,195], o1:[19.6,175], stn:"大泊"},
+  {name:"宮之浦（屋久島）", pref:"鹿児島県", region:"九州", lat:30.43, lng:130.57, msl:142, m2:[68.6,193], s2:[29.9,218], k1:[25.1,195], o1:[19.6,175], stn:"大泊"},
+  {name:"安房（屋久島）", pref:"鹿児島県", region:"九州", lat:30.32, lng:130.65, msl:142, m2:[68.6,193], s2:[29.9,218], k1:[25.1,195], o1:[19.6,175], stn:"大泊"},
+  {name:"名瀬（奄美）", pref:"鹿児島県", region:"九州", lat:28.45, lng:129.71, msl:155, m2:[76.9,205], s2:[33.9,230], k1:[25.1,201], o1:[19.6,181], stn:"鹿児島"},
+  {name:"古仁屋", pref:"鹿児島県", region:"九州", lat:28.15, lng:129.31, msl:155, m2:[76.9,205], s2:[33.9,230], k1:[25.1,201], o1:[19.6,181], stn:"鹿児島"},
+  {name:"喜界島", pref:"鹿児島県", region:"九州", lat:28.32, lng:129.98, msl:155, m2:[76.9,205], s2:[33.9,230], k1:[25.1,201], o1:[19.6,181], stn:"鹿児島"},
+  {name:"徳之島", pref:"鹿児島県", region:"九州", lat:27.76, lng:129.02, msl:155, m2:[76.9,205], s2:[33.9,230], k1:[25.1,201], o1:[19.6,181], stn:"鹿児島"},
+  {name:"和泊（沖永良部）", pref:"鹿児島県", region:"九州", lat:27.40, lng:128.71, msl:155, m2:[76.9,205], s2:[33.9,230], k1:[25.1,201], o1:[19.6,181], stn:"鹿児島"},
+  {name:"与論", pref:"鹿児島県", region:"九州", lat:27.05, lng:128.42, msl:155, m2:[76.9,205], s2:[33.9,230], k1:[25.1,201], o1:[19.6,181], stn:"鹿児島"},
+  {name:"那覇", pref:"沖縄県", region:"沖縄", lat:26.22, lng:127.67, msl:118, m2:[57.5,198], s2:[24.3,222], k1:[20.7,210], o1:[15.8,191], stn:"那覇"},
+  {name:"名護", pref:"沖縄県", region:"沖縄", lat:26.59, lng:127.97, msl:120, m2:[56.5,185], s2:[23.5,209], k1:[21.6,202], o1:[16.3,183], stn:"中城湾港"},
+  {name:"本部", pref:"沖縄県", region:"沖縄", lat:26.69, lng:127.88, msl:120, m2:[56.5,185], s2:[23.5,209], k1:[21.6,202], o1:[16.3,183], stn:"中城湾港"},
+  {name:"伊江島", pref:"沖縄県", region:"沖縄", lat:26.72, lng:127.81, msl:120, m2:[56.5,185], s2:[23.5,209], k1:[21.6,202], o1:[16.3,183], stn:"中城湾港"},
+  {name:"糸満", pref:"沖縄県", region:"沖縄", lat:26.12, lng:127.66, msl:118, m2:[57.5,198], s2:[24.3,222], k1:[20.7,210], o1:[15.8,191], stn:"那覇"},
+  {name:"知念", pref:"沖縄県", region:"沖縄", lat:26.17, lng:127.83, msl:120, m2:[55.9,185], s2:[23.2,209], k1:[21.6,202], o1:[16.2,183], stn:"沖縄"},
+  {name:"座間味", pref:"沖縄県", region:"沖縄", lat:26.22, lng:127.3, msl:118, m2:[57.5,198], s2:[24.3,222], k1:[20.7,210], o1:[15.8,191], stn:"那覇"},
+  {name:"久米島", pref:"沖縄県", region:"沖縄", lat:26.34, lng:126.76, msl:118, m2:[57.5,198], s2:[24.3,222], k1:[20.7,210], o1:[15.8,191], stn:"那覇"},
+  {name:"宮古島（平良）", pref:"沖縄県", region:"沖縄", lat:24.82, lng:125.27, msl:103, m2:[48.7,199], s2:[20.9,221], k1:[18.6,216], o1:[15.6,199], stn:"平良"},
+  {name:"石垣", pref:"沖縄県", region:"沖縄", lat:24.33, lng:124.19, msl:107, m2:[44.8,193], s2:[19.5,216], k1:[19.8,221], o1:[16.9,199], stn:"石垣"},
+  {name:"与那国", pref:"沖縄県", region:"沖縄", lat:24.47, lng:123.01, msl:100, m2:[44.7,193], s2:[19.1,215], k1:[20.1,219], o1:[16.6,197], stn:"与那国"},
+  {name:"辺土名", pref:"沖縄県", region:"沖縄", lat:26.75, lng:128.18, msl:120, m2:[56.5,185], s2:[23.5,209], k1:[21.6,202], o1:[16.3,183], stn:"中城湾港"},
+  {name:"奥（国頭）", pref:"沖縄県", region:"沖縄", lat:26.85, lng:128.28, msl:120, m2:[56.5,185], s2:[23.5,209], k1:[21.6,202], o1:[16.3,183], stn:"中城湾港"},
+  {name:"塩屋", pref:"沖縄県", region:"沖縄", lat:26.70, lng:128.13, msl:120, m2:[56.5,185], s2:[23.5,209], k1:[21.6,202], o1:[16.3,183], stn:"中城湾港"},
+  {name:"運天（今帰仁）", pref:"沖縄県", region:"沖縄", lat:26.68, lng:127.99, msl:120, m2:[56.5,185], s2:[23.5,209], k1:[21.6,202], o1:[16.3,183], stn:"中城湾港"},
+  {name:"渡嘉敷", pref:"沖縄県", region:"沖縄", lat:26.20, lng:127.37, msl:118, m2:[57.5,198], s2:[24.3,222], k1:[20.7,210], o1:[15.8,191], stn:"那覇"},
+  {name:"北谷", pref:"沖縄県", region:"沖縄", lat:26.32, lng:127.75, msl:118, m2:[57.5,198], s2:[24.3,222], k1:[20.7,210], o1:[15.8,191], stn:"那覇"},
+  {name:"宜野湾", pref:"沖縄県", region:"沖縄", lat:26.28, lng:127.74, msl:118, m2:[57.5,198], s2:[24.3,222], k1:[20.7,210], o1:[15.8,191], stn:"那覇"},
+  {name:"牧港", pref:"沖縄県", region:"沖縄", lat:26.26, lng:127.73, msl:118, m2:[57.5,198], s2:[24.3,222], k1:[20.7,210], o1:[15.8,191], stn:"那覇"},
+  {name:"与那原", pref:"沖縄県", region:"沖縄", lat:26.20, lng:127.76, msl:120, m2:[55.9,185], s2:[23.2,209], k1:[21.6,202], o1:[16.2,183], stn:"沖縄"},
+  {name:"奥武島", pref:"沖縄県", region:"沖縄", lat:26.13, lng:127.77, msl:120, m2:[55.9,185], s2:[23.2,209], k1:[21.6,202], o1:[16.2,183], stn:"沖縄"},
+  {name:"久高島", pref:"沖縄県", region:"沖縄", lat:26.16, lng:127.89, msl:120, m2:[55.9,185], s2:[23.2,209], k1:[21.6,202], o1:[16.2,183], stn:"沖縄"},
+  {name:"金武", pref:"沖縄県", region:"沖縄", lat:26.45, lng:127.93, msl:120, m2:[56.5,185], s2:[23.5,209], k1:[21.6,202], o1:[16.3,183], stn:"中城湾港"},
+  {name:"伊良部", pref:"沖縄県", region:"沖縄", lat:24.82, lng:125.18, msl:103, m2:[48.7,199], s2:[20.9,221], k1:[18.6,216], o1:[15.6,199], stn:"平良"},
+  {name:"池間", pref:"沖縄県", region:"沖縄", lat:24.93, lng:125.25, msl:103, m2:[48.7,199], s2:[20.9,221], k1:[18.6,216], o1:[15.6,199], stn:"平良"},
+  {name:"多良間", pref:"沖縄県", region:"沖縄", lat:24.71, lng:124.70, msl:107, m2:[44.8,193], s2:[19.5,216], k1:[19.8,221], o1:[16.9,199], stn:"石垣"},
+  {name:"川平", pref:"沖縄県", region:"沖縄", lat:24.48, lng:124.15, msl:107, m2:[44.8,193], s2:[19.5,216], k1:[19.8,221], o1:[16.9,199], stn:"石垣"},
+  {name:"竹富", pref:"沖縄県", region:"沖縄", lat:24.33, lng:124.09, msl:107, m2:[44.8,193], s2:[19.5,216], k1:[19.8,221], o1:[16.9,199], stn:"石垣"},
+  {name:"小浜島", pref:"沖縄県", region:"沖縄", lat:24.34, lng:123.98, msl:107, m2:[44.8,193], s2:[19.5,216], k1:[19.8,221], o1:[16.9,199], stn:"石垣"},
+  {name:"黒島（八重山）", pref:"沖縄県", region:"沖縄", lat:24.24, lng:124.01, msl:107, m2:[44.8,193], s2:[19.5,216], k1:[19.8,221], o1:[16.9,199], stn:"石垣"},
+  {name:"大原（西表）", pref:"沖縄県", region:"沖縄", lat:24.27, lng:123.88, msl:107, m2:[44.8,193], s2:[19.5,216], k1:[19.8,221], o1:[16.9,199], stn:"石垣"},
+  {name:"上原（西表）", pref:"沖縄県", region:"沖縄", lat:24.42, lng:123.80, msl:107, m2:[44.8,193], s2:[19.5,216], k1:[19.8,221], o1:[16.9,199], stn:"石垣"},
+  {name:"波照間", pref:"沖縄県", region:"沖縄", lat:24.06, lng:123.78, msl:107, m2:[44.8,193], s2:[19.5,216], k1:[19.8,221], o1:[16.9,199], stn:"石垣"},
+  {name:"粟国", pref:"沖縄県", region:"沖縄", lat:26.58, lng:127.16, msl:118, m2:[57.5,198], s2:[24.3,222], k1:[20.7,210], o1:[15.8,191], stn:"那覇"},
+  {name:"南大東", pref:"沖縄県", region:"沖縄", lat:25.83, lng:131.18, msl:118, m2:[57.5,198], s2:[24.3,222], k1:[20.7,210], o1:[15.8,191], stn:"那覇"}
+
+];
+var PREFS = ["北海道", "青森県", "岩手県", "宮城県", "秋田県", "山形県", "福島県", "茨城県", "千葉県", "東京都", "神奈川県", "新潟県", "富山県", "石川県", "福井県", "静岡県", "愛知県", "三重県", "京都府", "大阪府", "兵庫県", "和歌山県", "鳥取県", "島根県", "岡山県", "広島県", "山口県", "徳島県", "香川県", "愛媛県", "高知県", "福岡県", "佐賀県", "長崎県", "熊本県", "大分県", "宮崎県", "鹿児島県", "沖縄県"];
+
+/* ================= 天文計算 ================= */
+var SYNODIC = 29.530588853;                 // 朔望月（日）
+var NEW_MOON0 = Date.UTC(2000,0,6,18,14);   // 既知の新月
+function moonAge(date){                     // date: その日の正午JST想定のDate
+  var d = (date.getTime() - NEW_MOON0) / 86400000;
+  var a = d % SYNODIC; if (a < 0) a += SYNODIC;
+  return a;
+}
+function tideName(age){
+  var half = SYNODIC / 2;
+  var dSyzygy = Math.min(age, SYNODIC - age, Math.abs(age - half)); // 朔・望からの距離
+  if (dSyzygy <= 1.1) return "大潮";
+  var q1 = SYNODIC / 4, q3 = 3 * SYNODIC / 4;
+  if (Math.min(Math.abs(age - q1), Math.abs(age - q3)) <= 1.4) return "小潮";
+  var r = 99; // 上弦・下弦を過ぎてからの日数
+  [q1, q3].forEach(function(q){
+    var rr = (age - q) % SYNODIC; if (rr < 0) rr += SYNODIC;
+    if (rr < r) r = rr;
+  });
+  if (r > 1.4 && r <= 2.5) return "長潮";
+  if (r > 2.5 && r <= 3.4) return "若潮";
+  return "中潮";
+}
+
+/* ================= 調和計算（気象庁の調和定数方式） =================
+   潮位 = 平均水面 + Σ f・H・cos(V + u − g)
+   V: 天文引数（現地子午線における月の時角から算出）、g: 遅角（現地子午線基準）、
+   f・u: 月の昇交点の運動による節点補正（18.6年周期）。
+   従属分潮（N2・K2・P1・Q1）は主要分潮からの振幅比・遅角差で推定する。 */
+function astroArgs(timeMs){
+  var JD = timeMs / 86400000 + 2440587.5;
+  var T = (JD - 2451545.0) / 36525.0;
+  var s = 218.3164477 + 481267.88123421 * T - 0.0015786 * T * T; // 月の平均黄経
+  var h = 280.46646 + 36000.76983 * T + 0.0003032 * T * T;       // 太陽の平均黄経
+  var p = 83.3535 + 4069.0137 * T;                               // 月の近地点の平均黄経
+  var gmst = 280.46061837 + 360.98564736629 * (JD - 2451545.0);  // グリニッジ平均恒星時（度）
+  var N = 125.0445 - 1934.1363 * T;                              // 月の昇交点の平均黄経
+  return { tau: gmst - s + 180, s: s, h: h, p: p, N: N };
+}
+function tideHeight(port, timeMs){
+  var a = astroArgs(timeMs);
+  var tl = a.tau + port.lng; // 現地子午線における時角（遅角が現地子午線基準のため）
+  var s = a.s, h = a.h, p = a.p;
+  var Nrad = a.N * Math.PI / 180;
+  var cN = Math.cos(Nrad), sN = Math.sin(Nrad);
+  var c2N = Math.cos(2 * Nrad), s2N = Math.sin(2 * Nrad);
+  var c3N = Math.cos(3 * Nrad), s3N = Math.sin(3 * Nrad);
+  var fM2 = 1.0004 - 0.0373 * cN + 0.0002 * c2N, uM2 = -2.14 * sN;
+  var fK1 = 1.0060 + 0.1150 * cN - 0.0088 * c2N + 0.0006 * c3N, uK1 = -8.86 * sN + 0.68 * s2N - 0.07 * s3N;
+  var fO1 = 1.0089 + 0.1871 * cN - 0.0147 * c2N + 0.0014 * c3N, uO1 = 10.80 * sN - 1.34 * s2N + 0.19 * s3N;
+  var M2 = port.m2, S2 = port.s2, K1 = port.k1, O1 = port.o1;
+  // [天文引数V, 振幅H, 遅角g, f, u]
+  var terms = [
+    [2 * tl,                 M2[0],        M2[1],      fM2, uM2],
+    [2 * tl - s + p,         0.17 * M2[0], M2[1] - 8,  fM2, uM2],
+    [2 * tl + 2 * s - 2 * h, S2[0],        S2[1],      1,   0  ],
+    [2 * tl + 2 * s,         0.29 * S2[0], S2[1] - 3,  fM2, uM2],
+    [tl + s + 90,            K1[0],        K1[1],      fK1, uK1],
+    [tl + s - 2 * h - 90,    0.31 * K1[0], K1[1] - 1,  1,   0  ],
+    [tl - s - 90,            O1[0],        O1[1],      fO1, uO1],
+    [tl - 2 * s + p - 90,    0.19 * O1[0], O1[1] - 10, fO1, uO1]
+  ];
+  var height = port.msl;
+  for (var i = 0; i < terms.length; i++){
+    var t = terms[i];
+    height += t[3] * t[1] * Math.cos((t[0] + t[4] - t[2]) * Math.PI / 180);
+  }
+  return height;
+}
+/* 日時はすべて日本標準時（JST = UTC+9、夏時間なし）で扱う。端末のタイムゾーンに依存しない */
+var JST_OFF = 9 * 3600000;
+function jstParts(ms){
+  var d = new Date(ms + JST_OFF);
+  return { y: d.getUTCFullYear(), mo: d.getUTCMonth(), d: d.getUTCDate(), hh: d.getUTCHours(), mi: d.getUTCMinutes(), wd: d.getUTCDay() };
+}
+function dayStart(dateStr){ // "YYYY-MM-DD" → その日のJST 0時（絶対時刻）を表すDate
+  var p = dateStr.split("-");
+  return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]) - JST_OFF);
+}
+function fmtDate(d){ // Date → JSTの "YYYY-MM-DD"
+  var p = jstParts(d.getTime());
+  var m = ("0" + (p.mo + 1)).slice(-2), dd = ("0" + p.d).slice(-2);
+  return p.y + "-" + m + "-" + dd;
+}
+function fmtTime(ms){ // 絶対時刻ms → JSTの "HH:MM"
+  var p = jstParts(ms);
+  return ("0" + p.hh).slice(-2) + ":" + ("0" + p.mi).slice(-2);
+}
+function fmtHM(mins){
+  var h = Math.floor(mins / 60), m = Math.round(mins % 60);
+  if (m === 60){ h++; m = 0; }
+  return ("0" + h).slice(-2) + ":" + ("0" + m).slice(-2);
+}
+/* 1日分の満干潮を抽出（5分刻み走査＋放物線補間で精密化） */
+function findExtrema(port, startMs){
+  var step = 5 * 60000, pts = [];
+  for (var t = startMs - step; t <= startMs + 86400000 + step; t += step){
+    pts.push({t:t, h:tideHeight(port, t)});
+  }
+  var out = [];
+  for (var i = 1; i < pts.length - 1; i++){
+    var a = pts[i-1], b = pts[i], c = pts[i+1];
+    var kind = null;
+    if (b.h >= a.h && b.h >= c.h) kind = "満潮";
+    if (b.h <= a.h && b.h <= c.h) kind = "干潮";
+    if (!kind) continue;
+    var denom = (a.h - 2*b.h + c.h);
+    var off = denom !== 0 ? 0.5 * (a.h - c.h) / denom : 0;
+    var tt = b.t + off * step;
+    var hh = b.h - 0.25 * (a.h - c.h) * off;
+    if (tt >= startMs && tt < startMs + 86400000) out.push({kind:kind, t:tt, h:hh});
+  }
+  return out;
+}
+/* 日の出・日の入り（NOAA近似、JST） */
+function sunTimes(lat, lng, startMs){
+  var jp = jstParts(startMs);
+  var start = Date.UTC(jp.y, 0, 0);
+  var doy = Math.floor((Date.UTC(jp.y, jp.mo, jp.d) - start) / 86400000);
+  var lngHour = lng / 15;
+  function calc(isRise){
+    var t = doy + ((isRise ? 6 : 18) - lngHour) / 24;
+    var M = (0.9856 * t) - 3.289;
+    var L = M + 1.916 * Math.sin(M * Math.PI/180) + 0.020 * Math.sin(2 * M * Math.PI/180) + 282.634;
+    L = ((L % 360) + 360) % 360;
+    var RA = Math.atan(0.91764 * Math.tan(L * Math.PI/180)) * 180/Math.PI;
+    RA = ((RA % 360) + 360) % 360;
+    RA += (Math.floor(L/90) * 90 - Math.floor(RA/90) * 90);
+    RA /= 15;
+    var sinDec = 0.39782 * Math.sin(L * Math.PI/180);
+    var cosDec = Math.cos(Math.asin(sinDec));
+    var cosH = (Math.cos(90.833 * Math.PI/180) - sinDec * Math.sin(lat * Math.PI/180)) / (cosDec * Math.cos(lat * Math.PI/180));
+    if (cosH > 1 || cosH < -1) return null;
+    var H = isRise ? 360 - Math.acos(cosH) * 180/Math.PI : Math.acos(cosH) * 180/Math.PI;
+    H /= 15;
+    var T = H + RA - 0.06571 * t - 6.622;
+    var UT = T - lngHour;
+    var jst = ((UT + 9) % 24 + 24) % 24;
+    return jst * 60;
+  }
+  return {rise: calc(true), set: calc(false)};
+}
+/* ================= 状態とUI ================= */
+var state = { portIdx: 0, date: fmtDate(new Date()), region: "すべて" };
+(function initPort(){
+  for (var i = 0; i < PORTS.length; i++) if (PORTS[i].name === "高松") state.portIdx = i;
+})();
+var $ = function(id){ return document.getElementById(id); };
+
+var openPref = null;
+function selectPort(idx, closeTree){
+  state.portIdx = idx;
+  state.region = PORTS[idx].region;
+  buildPortTree();
+  render();
+  if (closeTree){
+    $("portTree").hidden = true;
+    $("portTreeBtn").classList.remove("open");
+    $("portTreeBtn").setAttribute("aria-expanded", "false");
+  }
+}
+function buildPortTree(){
+  var cur = PORTS[state.portIdx];
+  var curEl = $("portTreeCur");
+  if (curEl) curEl.innerHTML = "<small>" + esc(cur.pref) + "</small>" + esc(cur.name);
+  var cnt = $("portCount");
+  if (cnt) cnt.textContent = "— 全国" + PORTS.length + "港";
+  var box = $("portTree");
+  if (!box) return;
+  box.innerHTML = "";
+  if (openPref == null) openPref = cur.pref;
+  PREFS.forEach(function(pf){
+    var items = [];
+    PORTS.forEach(function(pp, i){ if (pp.pref === pf) items.push({p: pp, i: i}); });
+    if (!items.length) return;
+    var wrap = document.createElement("div");
+    wrap.className = "pt-pref";
+    var hd = document.createElement("button");
+    hd.type = "button";
+    hd.className = "pt-pref-hd" + (openPref === pf ? " open" : "") + (cur.pref === pf ? " has-sel" : "");
+    hd.setAttribute("aria-expanded", openPref === pf ? "true" : "false");
+    hd.innerHTML = esc(pf) + '<span class="pt-cnt">' + items.length + '港</span><span class="pt-chev" aria-hidden="true">▾</span>';
+    var body = document.createElement("div");
+    body.className = "pt-ports";
+    body.hidden = openPref !== pf;
+    items.forEach(function(x){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "pt-port" + (x.i === state.portIdx ? " sel" : "");
+      b.textContent = x.p.name;
+      b.setAttribute("role", "treeitem");
+      if (x.i === state.portIdx) b.setAttribute("aria-selected", "true");
+      b.addEventListener("click", function(){ selectPort(x.i, true); });
+      body.appendChild(b);
+    });
+    hd.addEventListener("click", function(){
+      var willOpen = body.hidden;
+      openPref = willOpen ? pf : null;
+      box.querySelectorAll(".pt-ports").forEach(function(el){ el.hidden = true; });
+      box.querySelectorAll(".pt-pref-hd").forEach(function(el){ el.classList.remove("open"); el.setAttribute("aria-expanded", "false"); });
+      if (willOpen){ body.hidden = false; hd.classList.add("open"); hd.setAttribute("aria-expanded", "true"); }
+    });
+    wrap.appendChild(hd);
+    wrap.appendChild(body);
+    box.appendChild(wrap);
+  });
+}
+
+/* ---------- グラフ ---------- */
+function renderGraph(port, startMs, sun){
+  var pop0 = $("catchPop"); if (pop0) pop0.hidden = true;
+  var boxEl = $("graphBox");
+  var cw = boxEl ? boxEl.clientWidth : 0;
+  var W = cw > 40 ? Math.round(cw) : 920;
+  var isNarrow = W < 620;
+  var H = isNarrow ? 368 : 348, padL = isNarrow ? 54 : 50, padR = 18, padT = 56, padB = 38;
+  var fsAxis = isNarrow ? 15 : 13, fsSun = isNarrow ? 13 : 12;
+  var iw = W - padL - padR, ih = H - padT - padB;
+  var samples = [];
+  var min = 1e9, max = -1e9;
+  for (var m = 0; m <= 24 * 60; m += 10){
+    var h = tideHeight(port, startMs + m * 60000);
+    samples.push({m:m, h:h});
+    if (h < min) min = h; if (h > max) max = h;
+  }
+  var span = Math.max(40, max - min);
+  min -= span * 0.18; max += span * 0.22;
+  function X(m){ return padL + iw * m / 1440; }
+  function Y(h){ return padT + ih * (max - h) / (max - min); }
+  var s = "";
+  /* 昼夜の背景 */
+  if (sun && sun.rise != null && sun.set != null){
+    s += '<rect x="' + X(sun.rise) + '" y="' + padT + '" width="' + Math.max(0, X(sun.set) - X(sun.rise)) + '" height="' + ih + '" fill="#f5c04e" opacity="0.10"/>';
+  }
+  /* 横グリッド（50cm刻み） */
+  var stepG = span > 260 ? 100 : 50;
+  var g0 = Math.ceil(min / stepG) * stepG;
+  for (var gv = g0; gv <= max; gv += stepG){
+    s += '<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + Y(gv) + '" y2="' + Y(gv) + '" stroke="rgba(255,255,255,0.20)" stroke-width="1" stroke-dasharray="3 4"/>' +
+         '<text x="' + (padL - 7) + '" y="' + (Y(gv) + 5) + '" text-anchor="end" font-size="' + fsAxis + '" font-weight="700" fill="#d7e7f0" class="mono">' + gv + '</text>';
+  }
+  /* 時刻グリッド（3時間刻み） */
+  for (var hr = 0; hr <= 24; hr += 3){
+    s += '<line x1="' + X(hr*60) + '" x2="' + X(hr*60) + '" y1="' + padT + '" y2="' + (padT + ih) + '" stroke="rgba(255,255,255,0.16)" stroke-width="1" stroke-dasharray="2 4"/>' +
+         '<text x="' + X(hr*60) + '" y="' + (H - 10) + '" text-anchor="middle" font-size="' + fsAxis + '" font-weight="900" fill="#ffd83d" class="mono">' + hr + '</text>';
+  }
+  /* 面と線 */
+  var line = "", area = "";
+  samples.forEach(function(p, i){
+    var cmd = i === 0 ? "M" : "L";
+    line += cmd + X(p.m).toFixed(1) + " " + Y(p.h).toFixed(1) + " ";
+  });
+  area = line + "L" + X(1440) + " " + (padT + ih) + " L" + X(0) + " " + (padT + ih) + " Z";
+  s += '<path d="' + area + '" fill="#7cc3ec" opacity="0.13"/>';
+  s += '<path d="' + line + '" fill="none" stroke="#f7e731" stroke-width="3" stroke-linejoin="round"/>';
+  /* 日の出・日の入りの帯（グラフ上部・オレンジ帯のみ。月の帯は付けない） */
+  if (sun && sun.rise != null && sun.set != null){
+    var bx1 = X(sun.rise), bx2 = X(sun.set);
+    var bw2 = Math.max(60, bx2 - bx1);
+    if (bx1 + bw2 > W - 2) bx1 = W - 2 - bw2;
+    if (bx1 < 2) bx1 = 2;
+    var bend = bx1 + bw2;
+    s += '<rect x="' + bx1 + '" y="10" width="' + bw2 + '" height="24" rx="4" fill="#e8760a"/>' +
+         '<text x="' + (bx1 + 8) + '" y="27" font-size="' + (fsSun + 1) + '" font-weight="900" fill="#fff" class="mono">' + fmtHM(sun.rise) + '</text>' +
+         '<text x="' + ((bx1 + bend) / 2) + '" y="28" text-anchor="middle" font-size="16" fill="#fff">☀</text>' +
+         '<text x="' + (bend - 8) + '" y="27" text-anchor="end" font-size="' + (fsSun + 1) + '" font-weight="900" fill="#fff" class="mono">' + fmtHM(sun.set) + '</text>';
+    s += '<line x1="' + X(sun.rise) + '" x2="' + X(sun.rise) + '" y1="' + padT + '" y2="' + (padT + ih) + '" stroke="#e8760a" stroke-width="1.4" stroke-dasharray="5 3" opacity="0.65"/>' +
+         '<line x1="' + X(sun.set) + '" x2="' + X(sun.set) + '" y1="' + padT + '" y2="' + (padT + ih) + '" stroke="#e8760a" stroke-width="1.4" stroke-dasharray="5 3" opacity="0.65"/>';
+  }
+  /* 現在時刻 */
+  var now = new Date();
+  if (fmtDate(now) === state.date){
+    var np = jstParts(now.getTime());
+    var nm = np.hh * 60 + np.mi;
+    var nh = tideHeight(port, now.getTime());
+    s += '<line x1="' + X(nm) + '" x2="' + X(nm) + '" y1="' + padT + '" y2="' + (padT + ih) + '" stroke="#ff5040" stroke-width="1.8"/>' +
+         '<circle cx="' + X(nm) + '" cy="' + Y(nh) + '" r="6.5" fill="#ff2d1e" stroke="#fff" stroke-width="2.2"/>' +
+         '<text x="' + X(nm) + '" y="' + (padT + ih + -8) + '" text-anchor="middle" font-size="' + fsSun + '" font-weight="900" fill="#ff8a7a">現在</text>';
+  }
+  /* 満干潮ラベル（グラフ上に黄色ラベルで時刻＋潮位。一覧カードは置かない） */
+  findExtrema(port, startMs).forEach(function(e){
+    var m = (e.t - startMs) / 60000;
+    var hi = e.kind === "満潮";
+    var px = X(m), py = Y(e.h);
+    var lw = 76, lh = 40;
+    var lx = Math.min(Math.max(px - lw / 2, padL - 6), W - padR - lw + 6);
+    var ly = hi ? py - lh - 13 : py + 13;
+    if (ly < padT + 2) ly = py + 13;
+    if (ly + lh > padT + ih) ly = py - lh - 13;
+    var triX = Math.min(Math.max(px, lx + 10), lx + lw - 10);
+    var tri = hi
+      ? '<path d="M' + (triX - 6) + ' ' + (ly + lh) + ' L' + (triX + 6) + ' ' + (ly + lh) + ' L' + triX + ' ' + py + ' Z" fill="#ffeb3b"/>'
+      : '<path d="M' + (triX - 6) + ' ' + ly + ' L' + (triX + 6) + ' ' + ly + ' L' + triX + ' ' + py + ' Z" fill="#ffeb3b"/>';
+    s += tri +
+      '<g><rect x="' + lx + '" y="' + ly + '" width="' + lw + '" height="' + lh + '" rx="5" fill="#ffeb3b" stroke="#b89b00" stroke-width="1"/>' +
+      '<text x="' + (lx + lw / 2) + '" y="' + (ly + 17) + '" text-anchor="middle" font-size="14.5" font-weight="900" fill="#111" class="mono">' + fmtTime(e.t) + '</text>' +
+      '<text x="' + (lx + lw / 2) + '" y="' + (ly + 34) + '" text-anchor="middle" font-size="13.5" font-weight="900" fill="#111" class="mono">' + Math.round(e.h) + 'cm</text>' +
+      '<title>' + e.kind + ' ' + fmtTime(e.t) + ' ' + Math.round(e.h) + 'cm</title></g>' +
+      '<circle cx="' + px + '" cy="' + py + '" r="4" fill="#ffeb3b" stroke="#7a6400" stroke-width="1.4"/>';
+  });
+  /* 釣果マーカー（表示中の港・日付の記録をカーブ上に） */
+  lastGraph = { port: port, startMs: startMs, sun: sun };
+  if (typeof catchCache !== "undefined"){
+    catchCache.forEach(function(rec){
+      if (rec.portName !== port.name) return;
+      if (fmtDate(new Date(rec.time)) !== state.date) return;
+      var cm = (rec.time - startMs) / 60000;
+      if (cm < 0 || cm > 1440) return;
+      var ch = tideHeight(port, rec.time);
+      var cx = X(cm), cy = Y(ch);
+      s += '<g class="catch-mark" data-id="' + rec.id + '" transform="translate(' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ')">' +
+        '<circle class="mk" r="11" fill="var(--sun)" stroke="var(--surface)" stroke-width="2.2"/>' +
+        '<path d="M-6.5 0 C-3.5 -3.8 2 -4.6 5.5 -1.2 L8 -3.4 L7.6 3.4 L5.5 1.2 C2 4.6 -3.5 3.8 -6.5 0 Z" fill="#fff"/>' +
+        '<circle cx="-3.4" cy="-1" r="1" fill="var(--sun)"/>' +
+        '<title>' + esc(rec.fish) + (rec.size ? ' ' + (+rec.size) + 'cm' : '') + ' ' + fmtTime(rec.time) + '</title></g>';
+    });
+  }
+  $("graph").innerHTML = '<svg class="graph" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="24時間の潮位グラフ">' + s + '</svg>';
+  svgMarkBind(port, startMs, X, Y, W, H);
+  /* ホバー／タップで潮位表示 */
+  var box = $("graphBox"), tip = $("graphTip"), svg = box.querySelector("svg");
+  function onMove(ev){
+    var rect = svg.getBoundingClientRect();
+    var clientX = (ev.touches && ev.touches[0]) ? ev.touches[0].clientX : ev.clientX;
+    var ratio = (clientX - rect.left) / rect.width;
+    var m = Math.round(Math.min(1440, Math.max(0, (ratio * W - padL) / iw * 1440)));
+    var h = tideHeight(port, startMs + m * 60000);
+    tip.textContent = fmtHM(m) + " ・ " + Math.round(h) + "cm";
+    tip.style.left = (X(m) / W * rect.width) + "px";
+    tip.style.top = (Y(h) / H * rect.height) + "px";
+    tip.classList.add("show");
+  }
+  svg.addEventListener("pointermove", onMove);
+  svg.addEventListener("pointerdown", onMove);
+  svg.addEventListener("pointerleave", function(){ tip.classList.remove("show"); });
+}
+
+/* ---------- 7日間 ---------- */
+function renderWeek(port){
+  var box = $("week"); box.innerHTML = "";
+  var base = dayStart(state.date);
+  var WDAYS = ["日","月","火","水","木","金","土"];
+  for (var i = 0; i < 7; i++){
+    var d = new Date(base.getTime() + i * 86400000);
+    var ds = fmtDate(d);
+    var ex = findExtrema(port, d.getTime());
+    var hs = ex.map(function(e){ return e.h; });
+    var hiH = hs.length ? Math.round(Math.max.apply(null, hs)) : null;
+    var loH = hs.length ? Math.round(Math.min.apply(null, hs)) : null;
+    var age = moonAge(new Date(d.getTime() + 43200000));
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "wday" + (ds === state.date ? " sel" : "");
+    var dp = jstParts(d.getTime());
+    b.innerHTML = '<span class="d">' + (dp.mo + 1) + '/' + dp.d + '<small>' + WDAYS[dp.wd] + '曜日</small></span>' +
+      '<span class="tt">' + tideName(age) + '</span>' +
+      '<span class="tm">潮位の幅 <b class="mono">' + (hiH != null ? loH + '〜' + hiH + ' cm' : "―") + '</b></span>' +
+      '<span class="tm lo">タップで表示</span>';
+    (function(target){
+      b.addEventListener("click", function(){ state.date = target; $("dateInp").value = target; render(); window.scrollTo({top:0, behavior:"smooth"}); });
+    })(ds);
+    box.appendChild(b);
+  }
+}
+
+/* ---------- 天気・風（気象庁モデル MSM/GSM を Open-Meteo JMA API 経由で取得）・波（Open-Meteo 海洋モデル） ---------- */
+var WX_CODES = {0:"快晴",1:"晴れ",2:"晴れ時々曇り",3:"曇り",45:"霧",48:"霧",51:"小雨",53:"小雨",55:"雨",56:"雨",57:"雨",61:"小雨",63:"雨",65:"大雨",66:"雨",67:"雨",71:"雪",73:"雪",75:"大雪",77:"雪",80:"にわか雨",81:"にわか雨",82:"激しいにわか雨",85:"雪",86:"雪",95:"雷雨",96:"雷雨",99:"雷雨"};
+var DIRS = ["北","北北東","北東","東北東","東","東南東","南東","南南東","南","南南西","南西","西南西","西","西北西","北西","北北西"];
+function dirName(deg){ return DIRS[Math.round(deg / 22.5) % 16]; }
+var wxSeq = 0;
+var WX_ICON = {"快晴":"☀","晴れ":"☀","晴れ時々曇り":"🌤","曇り":"☁","霧":"🌫","小雨":"🌦","雨":"☂","大雨":"☂","雪":"❄","大雪":"❄","にわか雨":"🌦","激しいにわか雨":"⛈","雷雨":"⚡"};
+function renderWeather(port){
+  var my = ++wxSeq;
+  var box = $("wxTable");
+  var wtEl = $("waterTemp");
+  if (wtEl) wtEl.hidden = true;
+  box.innerHTML = '<p class="bi-loading">天気・風・波を読み込み中…</p>';
+  var qs = "latitude=" + port.lat + "&longitude=" + port.lng + "&timezone=Asia%2FTokyo&start_date=" + state.date + "&end_date=" + state.date;
+  /* 天気・風・雨量は気象庁の数値予報モデル（MSM/GSM）。風速は m/s で取得する */
+  var fUrl = "https://api.open-meteo.com/v1/jma?" + qs + "&hourly=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m,precipitation&wind_speed_unit=ms";
+  var mUrl = "https://marine-api.open-meteo.com/v1/marine?" + qs + "&hourly=wave_height,wave_direction,wave_period,sea_surface_temperature";
+  var fP = fetch(fUrl).then(function(r){ return r.json(); }).catch(function(){ return null; });
+  var mP = fetch(mUrl).then(function(r){ return r.json(); }).catch(function(){ return null; });
+  Promise.all([fP, mP]).then(function(res){
+    if (my !== wxSeq) return;
+    var f = res[0], mres = res[1];
+    function showSST(){
+      if (!wtEl || !mres || !mres.hourly || !mres.hourly.sea_surface_temperature) return;
+      var idx = (fmtDate(new Date()) === state.date) ? jstParts(Date.now()).hh : 12;
+      var sst = mres.hourly.sea_surface_temperature[idx];
+      if (sst == null){ for (var k = 0; k < 24 && sst == null; k++) sst = mres.hourly.sea_surface_temperature[k]; }
+      if (sst != null){ $("waterTempV").textContent = sst.toFixed(1) + " ℃"; wtEl.hidden = false; }
+    }
+    if (!f || !f.hourly || !f.hourly.wind_speed_10m){
+      var EHRS = [0, 3, 6, 9, 12, 15, 18, 21];
+      function dashRow(label, fn){
+        var out = '<div class="bi-row"><div class="rl">' + label + '</div>';
+        EHRS.forEach(function(h){ out += '<div class="bi-cell"><span class="bv mono">' + fn(h) + '</span></div>'; });
+        return out + '</div>';
+      }
+      var eHtml = '<div class="bi-table" role="table" aria-label="3時間ごとの天気・気温・雨量・風向・風速・波高">';
+      eHtml += '<div class="bi-row"><div class="rl">時刻</div>' + EHRS.map(function(h){ return '<div class="bi-cell"><span class="bt mono">' + h + '</span></div>'; }).join("") + '</div>';
+      eHtml += dashRow("天気", function(){ return "―"; });
+      eHtml += dashRow("気温", function(){ return "―"; });
+      eHtml += dashRow("雨量", function(){ return "―"; });
+      eHtml += dashRow("風向", function(){ return "―"; });
+      eHtml += dashRow("風速", function(){ return "―"; });
+      eHtml += dashRow("波高", function(h){
+        return (mres && mres.hourly && mres.hourly.wave_height && mres.hourly.wave_height[h] != null) ? mres.hourly.wave_height[h].toFixed(1) + '<small>m</small>' : "―";
+      });
+      eHtml += '</div>';
+      box.innerHTML = eHtml;
+      showSST();
+      return;
+    }
+    var H = f.hourly;
+    var nowIdx = 0;
+    if (fmtDate(new Date()) === state.date) nowIdx = jstParts(Date.now()).hh;
+    /* 気象庁モデルには突風のデータがないため、突風の代わりにその日の最大風速を注記する */
+    var dayMaxWind = null;
+    for (var mi = 0; mi < 24; mi++){
+      var mv = H.wind_speed_10m[mi];
+      if (mv != null && (dayMaxWind == null || mv > dayMaxWind)) dayMaxWind = mv;
+    }
+    var dayPrecip = null;
+    if (H.precipitation){
+      var psum = 0, pAny = false;
+      for (var pi = 0; pi < 24; pi++){ if (H.precipitation[pi] != null){ psum += H.precipitation[pi]; pAny = true; } }
+      if (pAny) dayPrecip = psum;
+    }
+    var HRS = [0, 3, 6, 9, 12, 15, 18, 21];
+    function cells(fn){
+      var out = "";
+      HRS.forEach(function(h){ out += fn(h); });
+      return out;
+    }
+    var html = '<div class="bi-table" role="table" aria-label="3時間ごとの天気・気温・雨量・風向・風速・波高">';
+    html += '<div class="bi-row"><div class="rl">時刻</div>' + cells(function(h){ return '<div class="bi-cell"><span class="bt mono">' + h + '</span></div>'; }) + '</div>';
+    html += '<div class="bi-row"><div class="rl">天気</div>' + cells(function(h){
+      var nm = WX_CODES[H.weather_code[h]] || "―";
+      return '<div class="bi-cell"><span class="bw" title="' + nm + '">' + (WX_ICON[nm] || "・") + '</span></div>';
+    }) + '</div>';
+    html += '<div class="bi-row"><div class="rl">気温</div>' + cells(function(h){
+      var tp = H.temperature_2m[h];
+      return '<div class="bi-cell"><span class="bv mono">' + (tp != null ? Math.round(tp) : "―") + '<small>℃</small></span></div>';
+    }) + '</div>';
+    html += '<div class="bi-row"><div class="rl">雨量</div>' + cells(function(h){
+      var pr = H.precipitation ? H.precipitation[h] : null;
+      return '<div class="bi-cell"><span class="bv mono">' + (pr != null ? (Math.round(pr * 10) / 10) : "―") + '</span></div>';
+    }) + '</div>';
+    html += '<div class="bi-row"><div class="rl">風向</div>' + cells(function(h){
+      var wd = H.wind_direction_10m[h];
+      return '<div class="bi-cell"><span class="ba" style="transform:rotate(' + (wd != null ? Math.round(wd) : 0) + 'deg)">↓</span><span class="bd">' + (wd != null ? dirName(wd) : "―") + '</span></div>';
+    }) + '</div>';
+    html += '<div class="bi-row"><div class="rl">風速</div>' + cells(function(h){
+      var ws = H.wind_speed_10m[h];
+      var cls = ws != null && ws >= 12 ? ' wind-danger' : ws != null && ws >= 7 ? ' wind-warn' : '';
+      return '<div class="bi-cell' + cls + '"><span class="bv mono">' + (ws != null ? (Math.round(ws * 10) / 10) : "―") + '</span></div>';
+    }) + '</div>';
+    html += '<div class="bi-row"><div class="rl">波高</div>' + cells(function(h){
+      var wv = (mres && mres.hourly && mres.hourly.wave_height && mres.hourly.wave_height[h] != null) ? mres.hourly.wave_height[h].toFixed(1) + '<small>m</small>' : "―";
+      return '<div class="bi-cell"><span class="bv mono">' + wv + '</span></div>';
+    }) + '</div>';
+    html += '</div>';
+    box.innerHTML = html;
+    showSST();
+    var statsHtml = "";
+    if (dayMaxWind != null) statsHtml += '<span>最大風速 <b class="mono">' + dayMaxWind.toFixed(0) + ' m/s</b></span>';
+    if (dayPrecip != null) statsHtml += '<span>雨量合計 <b class="mono">' + dayPrecip.toFixed(1) + ' mm</b></span>';
+    if (statsHtml) box.innerHTML += '<div class="wx-stats">' + statsHtml + '</div>';
+  });
+}
+
+/* ---------- メインレンダリング ---------- */
+function render(){
+  var port = PORTS[state.portIdx];
+  var start = dayStart(state.date);
+  var startMs = start.getTime();
+  var noon = new Date(startMs + 43200000);
+  var age = moonAge(noon);
+  var name = tideName(age);
+  var sun = sunTimes(port.lat, port.lng, startMs);
+  var WDAYS = ["日","月","火","水","木","金","土"];
+
+  var now = new Date();
+  var isToday = fmtDate(now) === state.date;
+  var portLabel = /港$/.test(port.name) ? port.name : port.name + '港';
+  var sp = jstParts(startMs);
+
+  /* ヘッダー：港名を大きく中央、日付バー */
+  var hp = $("heroPort");
+  if (hp) hp.innerHTML = esc(portLabel) + '<small>' + port.pref + ' ・ ' + sp.y + '年</small>';
+  $("dateLbl").textContent = (sp.mo + 1) + '月' + sp.d + '日（' + WDAYS[sp.wd] + '）';
+  $("tideBadge").textContent = name;
+  var prevP = jstParts(startMs - 86400000), nextP = jstParts(startMs + 86400000);
+  $("prevDayLbl").innerHTML = prevP.d + '<span class="dbtn-unit">日</span>';
+  $("nextDayLbl").innerHTML = nextP.d + '<span class="dbtn-unit">日</span>';
+
+  /* グラフ左上の小パネル：現在潮位＋満ち引きの進行（○分＝10割表記） */
+  var ov = $("tideOverlay");
+  if (ov){
+    if (isToday){
+      var curH = tideHeight(port, now.getTime());
+      var all = [];
+      for (var d = -1; d <= 1; d++) all = all.concat(findExtrema(port, startMs + d * 86400000));
+      all.sort(function(a, b){ return a.t - b.t; });
+      var prev = null, next = null;
+      all.forEach(function(e){ if (e.t <= now.getTime()) prev = e; else if (!next) next = e; });
+      var prog = "";
+      if (prev && next && next.t > prev.t){
+        var frac = (now.getTime() - prev.t) / (next.t - prev.t);
+        prog = (next.kind === "満潮" ? "上げ " : "下げ ") + (frac * 10).toFixed(1) + '分';
+      }
+      ov.innerHTML = '<div class="ov-box"><div class="ov-k">現在潮位</div><div class="ov-v mono">' + Math.round(curH) + '<small> cm</small></div>' + (prog ? '<div class="ov-s">' + prog + '</div>' : '') + '</div>';
+    } else {
+      var noonH = tideHeight(port, startMs + 43200000);
+      var ex2 = findExtrema(port, startMs);
+      var rng = ex2.length ? Math.round(Math.max.apply(null, ex2.map(function(e){ return e.h; }))) + ' / ' + Math.round(Math.min.apply(null, ex2.map(function(e){ return e.h; }))) + ' cm' : "";
+      ov.innerHTML = '<div class="ov-box"><div class="ov-k">正午の潮位</div><div class="ov-v mono">' + Math.round(noonH) + '<small> cm</small></div>' + (rng ? '<div class="ov-s" style="font-size:12.5px">満 ' + rng.split(' / ')[0] + ' ・ 干 ' + rng.split(' / ')[1] + '</div>' : '') + '</div>';
+    }
+  }
+
+  /* グラフ（スワイプ時のアニメーション付き） */
+  var gz = $("swipeZone");
+  if (gz){ gz.classList.remove("graph-anim"); void gz.offsetWidth; gz.classList.add("graph-anim"); }
+  renderGraph(port, startMs, sun);
+
+  renderWeather(port);
+}
+
+/* ================= 釣果記録（IndexedDBに端末内保存） ================= */
+var catchCache = [];
+var lastGraph = null;
+var DB_NAME = "taidogurahu-catch-db", DB_STORE = "catches";
+function idbOpen(){
+  return new Promise(function(res, rej){
+    if (!("indexedDB" in window)){ rej(new Error("no-idb")); return; }
+    var rq = indexedDB.open(DB_NAME, 1);
+    rq.onupgradeneeded = function(){ rq.result.createObjectStore(DB_STORE, { keyPath: "id", autoIncrement: true }); };
+    rq.onsuccess = function(){ res(rq.result); };
+    rq.onerror = function(){ rej(rq.error); };
+  });
+}
+function idbTx(mode, fn){
+  return idbOpen().then(function(db){
+    return new Promise(function(res, rej){
+      var tx = db.transaction(DB_STORE, mode);
+      var store = tx.objectStore(DB_STORE);
+      var out = fn(store);
+      tx.oncomplete = function(){ db.close(); res(out && out._result !== undefined ? out._result : out); };
+      tx.onerror = function(){ db.close(); rej(tx.error); };
+    });
+  });
+}
+function idbGetAll(){
+  return idbOpen().then(function(db){
+    return new Promise(function(res, rej){
+      var rq = db.transaction(DB_STORE, "readonly").objectStore(DB_STORE).getAll();
+      rq.onsuccess = function(){ db.close(); res(rq.result || []); };
+      rq.onerror = function(){ db.close(); rej(rq.error); };
+    });
+  }).catch(function(){ return []; });
+}
+function idbSave(rec){
+  return idbTx("readwrite", function(store){
+    var rq = rec.id ? store.put(rec) : store.add(rec);
+    var holder = {};
+    rq.onsuccess = function(){ holder._result = rq.result; };
+    return holder;
+  });
+}
+function idbDelete(id){
+  return idbTx("readwrite", function(store){ store.delete(id); return {}; });
+}
+/* その日時の潮位と、満潮・干潮からの位置 */
+function fmtDur(ms){
+  var mins = Math.round(Math.abs(ms) / 60000);
+  var h = Math.floor(mins / 60), m = mins % 60;
+  if (h === 0) return m + "分";
+  return h + "時間" + (m ? m + "分" : "");
+}
+function tideContext(port, timeMs){
+  var height = tideHeight(port, timeMs);
+  var dayMs = Math.floor((timeMs + JST_OFF) / 86400000) * 86400000 - JST_OFF;
+  var all = [];
+  for (var d = -1; d <= 1; d++) all = all.concat(findExtrema(port, dayMs + d * 86400000));
+  all.sort(function(a, b){ return a.t - b.t; });
+  var prev = null, next = null;
+  all.forEach(function(e){ if (e.t <= timeMs) prev = e; else if (!next) next = e; });
+  var phase = "", short = "";
+  if (prev && next){
+    phase = (next.kind === "満潮" ? "上げ潮" : "下げ潮");
+    short = prev.kind + "から" + fmtDur(timeMs - prev.t) + "後";
+    phase += "（" + prev.kind + " " + fmtTime(prev.t) + " から" + fmtDur(timeMs - prev.t) + "後 ／ 次の" + next.kind + " " + fmtTime(next.t) + " まであと" + fmtDur(next.t - timeMs) + "）";
+  } else if (prev){
+    short = prev.kind + "から" + fmtDur(timeMs - prev.t) + "後";
+    phase = short;
+  } else if (next){
+    short = next.kind + "の" + fmtDur(next.t - timeMs) + "前";
+    phase = short;
+  }
+  return { height: height, phase: phase, short: short };
+}
+/* 写真を長辺1280px・JPEGに圧縮してBlob化 */
+function compressPhoto(file){
+  return new Promise(function(res, rej){
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function(){
+      URL.revokeObjectURL(url);
+      var max = 1280, w = img.naturalWidth, h = img.naturalHeight;
+      var scale = Math.min(1, max / Math.max(w, h));
+      var cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
+      var cv = document.createElement("canvas"); cv.width = cw; cv.height = ch;
+      cv.getContext("2d").drawImage(img, 0, 0, cw, ch);
+      if (cv.toBlob) cv.toBlob(function(b){ b ? res(b) : rej(new Error("compress")); }, "image/jpeg", 0.82);
+      else rej(new Error("compress"));
+    };
+    img.onerror = function(){ URL.revokeObjectURL(url); rej(new Error("load")); };
+    img.src = url;
+  });
+}
+function msToInput(ms){
+  var p = jstParts(ms);
+  function z(n){ return ("0" + n).slice(-2); }
+  return p.y + "-" + z(p.mo + 1) + "-" + z(p.d) + "T" + z(p.hh) + ":" + z(p.mi);
+}
+function inputToMs(v){
+  var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(v || "");
+  if (!m) return null;
+  return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) - JST_OFF;
+}
+function esc(s){
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; });
+}
+var objUrls = [];
+function photoUrl(rec){
+  if (!rec.photo) return null;
+  var u = URL.createObjectURL(rec.photo);
+  objUrls.push(u);
+  return u;
+}
+function releaseUrls(){ objUrls.forEach(function(u){ URL.revokeObjectURL(u); }); objUrls = []; }
+/* ---------- 記録一覧 ---------- */
+function renderCatchList(){
+  releaseUrls();
+  var box = $("catchList");
+  var filter = $("catchFilter").value;
+  /* 絞り込み候補（記録のある港）を再構築 */
+  var sel = $("catchFilter");
+  var portsInRec = [];
+  catchCache.forEach(function(r){ if (portsInRec.indexOf(r.portName) === -1) portsInRec.push(r.portName); });
+  var cur = sel.value;
+  sel.innerHTML = '<option value="">すべての港</option>' + portsInRec.map(function(n){ return '<option value="' + esc(n) + '">' + esc(n) + '</option>'; }).join("");
+  sel.value = portsInRec.indexOf(cur) !== -1 ? cur : "";
+  filter = sel.value;
+  $("catchCount").textContent = catchCache.length ? "全" + catchCache.length + "件" : "";
+  var list = catchCache.filter(function(r){ return !filter || r.portName === filter; })
+    .slice().sort(function(a, b){ return b.time - a.time; });
+  if (!list.length){
+    box.innerHTML = '<p class="catch-empty">' + (catchCache.length ? "この港の記録はまだありません。" : "まだ記録がありません。") + '</p>';
+    return;
+  }
+  box.innerHTML = "";
+  var WDAYS = ["日","月","火","水","木","金","土"];
+  list.forEach(function(rec){
+    var p = jstParts(rec.time);
+    var u = photoUrl(rec);
+    var row = document.createElement("div");
+    row.className = "catch-row";
+    var lureTxt = [rec.lureType, rec.lureDetail].filter(Boolean).join(" ・ ");
+    row.innerHTML =
+      (u ? '<img class="thumb" src="' + u + '" alt="' + esc(rec.fish) + 'の写真" loading="lazy" />' : '<div class="noimg">写真なし</div>') +
+      '<div class="when"><div class="d">' + (p.mo + 1) + '/' + p.d + '（' + WDAYS[p.wd] + '）<span class="mono"> ' + fmtTime(rec.time) + '</span></div><div class="p">' + esc(rec.portName) + '港</div></div>' +
+      '<div class="what"><div class="fish">' + esc(rec.fish) + (rec.size ? '<span class="sz mono">' + esc(rec.size) + ' cm</span>' : '') + '</div>' +
+      '<div class="meta">' + (lureTxt ? 'ルアー：' + esc(lureTxt) + '　' : '') + '潮位 <span class="mono">' + Math.round(rec.tideHeight) + 'cm</span>・' + esc(rec.tideShort || rec.tidePhase || "") + '</div>' +
+      (rec.memo ? '<div class="memo">' + esc(rec.memo) + '</div>' : '') + '</div>' +
+      '<div class="acts"><button class="btn sm" type="button" data-act="jump">グラフで見る</button><button class="btn sm" type="button" data-act="edit">編集</button><button class="btn sm danger-o" type="button" data-act="del">削除</button></div>';
+    row.querySelector('[data-act="edit"]').addEventListener("click", function(){ openCatchForm(rec.id); });
+    row.querySelector('[data-act="del"]').addEventListener("click", function(){ askDelete(rec); });
+    row.querySelector('[data-act="jump"]').addEventListener("click", function(){
+      var idx = PORTS.findIndex(function(pp){ return pp.name === rec.portName; });
+      if (idx >= 0){ state.portIdx = idx; state.region = PORTS[idx].region; openPref = PORTS[idx].pref; buildPortTree(); }
+      state.date = fmtDate(new Date(rec.time));
+      $("dateInp").value = state.date;
+      render();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    box.appendChild(row);
+  });
+}
+function refreshCatchUI(){
+  renderCatchList();
+  if (lastGraph) renderGraph(lastGraph.port, lastGraph.startMs, lastGraph.sun);
+}
+function loadCatches(){
+  return idbGetAll().then(function(rows){ catchCache = rows || []; refreshCatchUI(); });
+}
+/* ---------- グラフ上のマーカーのポップアップ ---------- */
+function svgMarkBind(port, startMs, X, Y, W, H){
+  var box = $("graphBox"), pop = $("catchPop");
+  var svg = box.querySelector("svg");
+  if (!svg) return;
+  svg.querySelectorAll(".catch-mark").forEach(function(g){
+    g.addEventListener("click", function(ev){
+      ev.stopPropagation();
+      var id = +g.getAttribute("data-id");
+      var rec = null;
+      catchCache.forEach(function(r){ if (r.id === id) rec = r; });
+      if (!rec) return;
+      var rect = svg.getBoundingClientRect();
+      var m = (rec.time - startMs) / 60000;
+      var h = tideHeight(port, rec.time);
+      pop.style.left = Math.min(Math.max(120, X(m) / W * rect.width), rect.width - 120) + "px";
+      pop.style.top = Math.max(150, Y(h) / H * rect.height) + "px";
+      var u = photoUrl(rec);
+      var lureTxt = [rec.lureType, rec.lureDetail].filter(Boolean).join(" ・ ");
+      pop.innerHTML = (u ? '<img src="' + u + '" alt="' + esc(rec.fish) + 'の写真" />' : "") +
+        '<div class="f">' + esc(rec.fish) + (rec.size ? ' <span class="mono">' + esc(rec.size) + 'cm</span>' : "") + '</div>' +
+        '<div class="m">' + fmtDate(new Date(rec.time)) + ' ' + fmtTime(rec.time) + ' ・ ' + esc(rec.portName) + '港<br />' +
+        (lureTxt ? 'ルアー：' + esc(lureTxt) + '<br />' : "") +
+        '潮位 <span class="mono">' + Math.round(rec.tideHeight) + 'cm</span> ・ ' + esc(rec.tideShort || "") + '</div>' +
+        '<div class="row"><button class="btn sm" type="button" id="popEdit">編集</button><button class="btn sm grow" type="button" id="popClose" style="flex:1">閉じる</button></div>';
+      pop.hidden = false;
+      $("popClose").addEventListener("click", function(){ pop.hidden = true; });
+      $("popEdit").addEventListener("click", function(){ pop.hidden = true; openCatchForm(rec.id); });
+    });
+  });
+  if (!svgMarkBind._docBound){
+    svgMarkBind._docBound = true;
+    document.addEventListener("click", function(e){ var p = $("catchPop"); if (p && !p.hidden && !p.contains(e.target)) p.hidden = true; });
+  }
+}
+/* ---------- 入力フォーム ---------- */
+var editingId = null, pendingPhoto = undefined; // undefined=変更なし, null=なし, Blob=新しい写真
+function buildFormPorts(){
+  var sel = $("cfPort");
+  if (sel.options.length) return;
+  PREFS.forEach(function(rg){
+    var og = document.createElement("optgroup"); og.label = rg;
+    PORTS.forEach(function(p, i){
+      if (p.pref !== rg) return;
+      var o = document.createElement("option"); o.value = i; o.textContent = p.name;
+      og.appendChild(o);
+    });
+    sel.appendChild(og);
+  });
+}
+function updateTidePreview(){
+  var ms = inputToMs($("cfWhen").value);
+  var pv = $("cfTidePreview");
+  if (ms == null){ pv.style.display = "none"; return; }
+  var port = PORTS[+$("cfPort").value];
+  var ctx = tideContext(port, ms);
+  pv.textContent = "この日時の " + port.name + "港： 潮位 " + Math.round(ctx.height) + "cm ・ " + ctx.phase;
+  pv.style.display = "block";
+}
+function openCatchForm(editId){
+  buildFormPorts();
+  editingId = editId || null;
+  pendingPhoto = undefined;
+  $("cfPhoto").value = "";
+  $("cfPhotoName").textContent = "";
+  var prev = $("cfPhotoPrev"); prev.style.display = "none"; prev.removeAttribute("src");
+  $("catchFormTitle").textContent = editId ? "釣果を編集" : "釣果を記録";
+  var rec = null;
+  if (editId) catchCache.forEach(function(r){ if (r.id === editId) rec = r; });
+  if (rec){
+    $("cfWhen").value = msToInput(rec.time);
+    var idx = PORTS.findIndex(function(p){ return p.name === rec.portName; });
+    $("cfPort").value = idx >= 0 ? idx : state.portIdx;
+    $("cfFish").value = rec.fish || "";
+    $("cfSize").value = rec.size || "";
+    $("cfLure").value = rec.lureType || "";
+    $("cfLureDetail").value = rec.lureDetail || "";
+    $("cfMemo").value = rec.memo || "";
+    if (rec.photo){ prev.src = photoUrl(rec); prev.style.display = "block"; }
+  } else {
+    $("cfWhen").value = msToInput(Date.now());
+    $("cfPort").value = state.portIdx;
+    $("cfFish").value = ""; $("cfSize").value = "";
+    $("cfLure").value = ""; $("cfLureDetail").value = ""; $("cfMemo").value = "";
+  }
+  updateTidePreview();
+  $("catchModal").hidden = false;
+  document.body.style.overflow = "hidden";
+}
+function closeCatchForm(){
+  $("catchModal").hidden = true;
+  document.body.style.overflow = "";
+}
+$("cfPhoto").addEventListener("change", function(){
+  var f = this.files && this.files[0];
+  if (!f){ pendingPhoto = undefined; return; }
+  $("cfPhotoName").textContent = "読み込み中…";
+  compressPhoto(f).then(function(blob){
+    pendingPhoto = blob;
+    var prev = $("cfPhotoPrev");
+    prev.src = URL.createObjectURL(blob);
+    prev.style.display = "block";
+    $("cfPhotoName").textContent = "写真をセットしました";
+    /* 写真の撮影日時が取れれば日時欄の初期値に使う（EXIFは簡易対応のため、未設定時は現在時刻のまま） */
+  }).catch(function(){
+    pendingPhoto = undefined;
+    $("cfPhotoName").textContent = "写真を読み込めませんでした";
+  });
+});
+$("cfWhen").addEventListener("change", updateTidePreview);
+$("cfPort").addEventListener("change", updateTidePreview);
+$("cfCancel").addEventListener("click", closeCatchForm);
+$("catchModal").addEventListener("click", function(e){ if (e.target === this) closeCatchForm(); });
+$("addCatchBtn").addEventListener("click", function(){ openCatchForm(null); });
+$("addCatchBtnTop").addEventListener("click", function(){ openCatchForm(null); });
+$("catchFilter").addEventListener("change", renderCatchList);
+$("catchForm").addEventListener("submit", function(e){
+  e.preventDefault();
+  var ms = inputToMs($("cfWhen").value);
+  var fish = $("cfFish").value.trim();
+  if (ms == null || !fish){ return; }
+  var port = PORTS[+$("cfPort").value];
+  var ctx = tideContext(port, ms);
+  var old = null;
+  if (editingId) catchCache.forEach(function(r){ if (r.id === editingId) old = r; });
+  var rec = {
+    time: ms,
+    portName: port.name,
+    fish: fish,
+    size: $("cfSize").value === "" ? null : +$("cfSize").value,
+    lureType: $("cfLure").value,
+    lureDetail: $("cfLureDetail").value.trim(),
+    memo: $("cfMemo").value.trim(),
+    photo: pendingPhoto !== undefined ? pendingPhoto : (old ? old.photo : null),
+    tideHeight: Math.round(ctx.height),
+    tidePhase: ctx.phase,
+    tideShort: ctx.short,
+    updatedAt: Date.now()
+  };
+  if (editingId) rec.id = editingId; else rec.createdAt = Date.now();
+  var btn = $("cfSave"); btn.disabled = true; btn.textContent = "保存中…";
+  idbSave(rec).then(function(){
+    btn.disabled = false; btn.textContent = "この内容で保存";
+    closeCatchForm();
+    loadCatches();
+  }).catch(function(){
+    btn.disabled = false; btn.textContent = "この内容で保存";
+    $("cfPhotoName").textContent = "保存できませんでした。端末の空き容量をご確認ください。";
+  });
+});
+/* ---------- 削除 ---------- */
+var deletingRec = null;
+function askDelete(rec){
+  deletingRec = rec;
+  $("delText").textContent = fmtDate(new Date(rec.time)) + " " + fmtTime(rec.time) + " ・ " + rec.portName + "港 ・ " + rec.fish + (rec.size ? " " + rec.size + "cm" : "") + " の記録を削除します。この操作は取り消せません。";
+  $("delModal").hidden = false;
+}
+$("delCancel").addEventListener("click", function(){ $("delModal").hidden = true; deletingRec = null; });
+$("delModal").addEventListener("click", function(e){ if (e.target === this){ this.hidden = true; deletingRec = null; } });
+$("delOk").addEventListener("click", function(){
+  if (!deletingRec) return;
+  var id = deletingRec.id;
+  $("delModal").hidden = true; deletingRec = null;
+  idbDelete(id).then(loadCatches);
+});
+
+/* ---------- イベント ---------- */
+$("portTreeBtn").addEventListener("click", function(){
+  var tree = $("portTree");
+  var willShow = tree.hidden;
+  tree.hidden = !willShow;
+  this.classList.toggle("open", willShow);
+  this.setAttribute("aria-expanded", willShow ? "true" : "false");
+  if (willShow){
+    buildPortTree();
+    var sel = tree.querySelector(".pt-port.sel");
+    if (sel) setTimeout(function(){ sel.scrollIntoView({block: "center"}); }, 30);
+  }
+});
+$("dateInp").addEventListener("change", function(){ if (this.value){ state.date = this.value; render(); } });
+function shiftDay(n){
+  state.date = fmtDate(new Date(dayStart(state.date).getTime() + n * 86400000));
+  $("dateInp").value = state.date;
+  render();
+}
+$("prevDay").addEventListener("click", function(){ shiftDay(-1); });
+$("nextDay").addEventListener("click", function(){ shiftDay(1); });
+$("todayBtn").addEventListener("click", function(){ state.date = fmtDate(new Date()); $("dateInp").value = state.date; render(); });
+
+/* 「データについて」別ページとの切り替え */
+$("infoOpenBtn").addEventListener("click", function(){
+  $("mainView").hidden = true;
+  $("infoView").hidden = false;
+  window.scrollTo({ top: 0 });
+});
+$("infoBackBtn").addEventListener("click", function(){
+  $("infoView").hidden = true;
+  $("mainView").hidden = false;
+  window.scrollTo({ top: 0 });
+});
+
+/* カレンダー：アイコン／日付部分タップでピッカーを開く */
+function openCalendar(){
+  var row = $("calRow");
+  var inp = $("dateInp");
+  if (row.hidden){
+    row.hidden = false;
+    if (inp.showPicker){ try { inp.showPicker(); } catch(e){} }
+    inp.focus();
+  } else {
+    if (inp.showPicker){ try { inp.showPicker(); } catch(e){ inp.focus(); } }
+  }
+}
+$("calBtn").addEventListener("click", openCalendar);
+$("dateCenter").addEventListener("click", openCalendar);
+$("dateInp").addEventListener("change", function(){ $("calRow").hidden = true; });
+
+/* 横スワイプで前日／翌日（グラフ＋一体表のゾーン全体）。
+   縦スクロールと競合しないよう、横移動が縦移動の1.6倍以上かつ56px以上のときだけ発火する */
+(function(){
+  var zone = $("swipeZone");
+  if (!zone) return;
+  var sx = null, sy = null, fired = false;
+  zone.addEventListener("touchstart", function(e){
+    if (e.touches.length !== 1){ sx = null; return; }
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY; fired = false;
+  }, { passive: true });
+  zone.addEventListener("touchmove", function(e){
+    if (sx == null || fired || e.touches.length !== 1) return;
+    var dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
+    if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.6){
+      fired = true;
+      shiftDay(dx < 0 ? 1 : -1);
+    }
+  }, { passive: true });
+  zone.addEventListener("touchend", function(){ sx = null; }, { passive: true });
+  /* マウスでのドラッグ（PC確認用）。テキスト選択や釣果マーカーのクリックと競合しない範囲で */
+  var mx = null, my = null, mFired = false;
+  zone.addEventListener("pointerdown", function(e){
+    if (e.pointerType !== "mouse") return;
+    mx = e.clientX; my = e.clientY; mFired = false;
+  });
+  zone.addEventListener("pointermove", function(e){
+    if (mx == null || mFired || e.pointerType !== "mouse") return;
+    var dx = e.clientX - mx, dy = e.clientY - my;
+    if (Math.abs(dx) > 72 && Math.abs(dx) > Math.abs(dy) * 1.8){
+      mFired = true;
+      shiftDay(dx < 0 ? 1 : -1);
+    }
+  });
+  zone.addEventListener("pointerup", function(){ mx = null; });
+  zone.addEventListener("pointercancel", function(){ mx = null; });
+})();
+
+$("dateInp").value = state.date;
+buildPortTree();
+render();
+loadCatches();
+var _rzT = null;
+window.addEventListener("resize", function(){
+  if (_rzT) clearTimeout(_rzT);
+  _rzT = setTimeout(function(){ if (lastGraph) renderGraph(lastGraph.port, lastGraph.startMs, lastGraph.sun); }, 220);
+});
+</script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("sw.js").catch(function () {});
+      });
+    }
+  </script>
+</body>
+</html>
