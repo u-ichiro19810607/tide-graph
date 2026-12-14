@@ -364,6 +364,8 @@
       .tackle-picker{border:1px solid var(--line);border-radius:12px;padding:8px;margin-top:8px;background:var(--surface2)}
       .tackle-picker>input{width:100%;appearance:none;-webkit-appearance:none;background:var(--surface);border:1.5px solid var(--line);border-radius:10px;color:var(--ink);font:inherit;font-weight:600;padding:10px 12px;min-height:44px}
       .tackle-picker>input:focus{outline:2px solid var(--accent);outline-offset:1px}
+      .tackle-picker>select{width:100%;appearance:none;-webkit-appearance:none;background:var(--surface);border:1.5px solid var(--line);border-radius:10px;color:var(--ink);font:inherit;font-weight:700;padding:10px 34px 10px 12px;min-height:44px;margin-bottom:6px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2347606f' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+      .tackle-picker>select:focus{outline:2px solid var(--accent);outline-offset:1px}
       .tackle-list{max-height:38vh;overflow-y:auto;margin-top:4px}
       .tackle-maker{font-size:11.5px;font-weight:900;color:var(--ink3);padding:10px 4px 2px}
       .tackle-item{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:9px 12px;margin:3px 0;font:inherit;font-weight:600;font-size:13.5px;color:var(--ink);cursor:pointer}
@@ -2482,7 +2484,8 @@ function renderTackleSecs(){
       '<button class="btn sm" type="button" data-add="' + c.key + '">追加</button>' +
       '<button class="btn sm" type="button" data-pick="' + c.key + '">リストから選ぶ</button></div>' +
       '<div class="tackle-picker" id="tkPick_' + c.key + '" hidden>' +
-      '<input type="text" id="tkSearch_' + c.key + '" placeholder="メーカー名・製品名・型番で検索（スペースで絞り込み）" autocomplete="off" />' +
+      '<select id="tkMaker_' + c.key + '" aria-label="メーカーを選ぶ"></select>' +
+      '<input type="text" id="tkSearch_' + c.key + '" placeholder="製品名・型番で検索（スペースで絞り込み）" autocomplete="off" />' +
       '<div class="tackle-list" id="tkList_' + c.key + '"></div></div>';
     box.appendChild(sec);
   });
@@ -2492,6 +2495,11 @@ function renderTackleSecs(){
       if (e.key === "Enter"){ e.preventDefault(); addTackleItem(c.key); }
     });
     $("tkSearch_" + c.key).addEventListener("input", function(){ renderPickerList(c.key); });
+    var msel = $("tkMaker_" + c.key);
+    msel.innerHTML = '<option value="">すべてのメーカー</option>' + (TACKLE_PRESETS[c.key] || []).map(function(g){
+      return '<option value="' + esc(g[0]) + '">' + esc(g[0]) + "（" + g[1].length + "点）</option>";
+    }).join("");
+    msel.addEventListener("change", function(){ renderPickerList(c.key); });
   });
   box.querySelectorAll("[data-add]").forEach(function(b){
     b.addEventListener("click", function(){ addTackleItem(b.getAttribute("data-add")); });
@@ -2531,15 +2539,17 @@ function renderPickerList(key){
   var terms = ($("tkSearch_" + key).value || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
   var registered = loadTackle()[key];
   var html = "", shown = 0, total = 0, CAP = 200;
+  var makerSel = $("tkMaker_" + key).value;
   (TACKLE_PRESETS[key] || []).forEach(function(group){
     var maker = group[0];
+    if (makerSel && maker !== makerSel) return;
     var items = group[1].filter(function(name){
       var hay = (maker + " " + name).toLowerCase();
       return terms.every(function(t){ return hay.indexOf(t) !== -1; });
     });
     total += items.length;
     if (!items.length || shown >= CAP) return;
-    html += '<div class="tackle-maker">' + esc(maker) + "</div>";
+    if (!makerSel) html += '<div class="tackle-maker">' + esc(maker) + "</div>";
     items.forEach(function(name){
       if (shown >= CAP) return;
       shown++;
