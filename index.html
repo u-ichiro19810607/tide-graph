@@ -351,6 +351,24 @@
       .catch-row .what .memo{color:var(--ink2);font-size:12.5px}
       .catch-row .acts{display:flex;gap:6px}
       .catch-empty{padding:18px 6px;color:var(--ink2);font-size:13.5px}
+      /* タックルボックス */
+      .tackle-sec{margin-top:14px}
+      .tackle-sec h4{margin:0 0 6px;font-size:13px;font-weight:900;color:var(--ink2)}
+      .tackle-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+      .tackle-chip{display:inline-flex;align-items:center;gap:6px;background:var(--accent-soft);border:1px solid var(--line);border-radius:999px;padding:5px 6px 5px 12px;font-size:13px;font-weight:700}
+      .tackle-chip button{border:none;background:var(--surface);color:var(--ink2);width:22px;height:22px;border-radius:50%;font-size:13px;line-height:1;cursor:pointer;padding:0}
+      .tackle-none{font-size:12.5px;color:var(--ink3)}
+      .tackle-add{display:flex;gap:6px}
+      .tackle-add input{flex:1;appearance:none;-webkit-appearance:none;background:var(--surface2);border:1.5px solid var(--line);border-radius:10px;color:var(--ink);font:inherit;font-weight:600;padding:10px 12px;min-height:44px;min-width:0}
+      .tackle-add input:focus{outline:2px solid var(--accent);outline-offset:1px}
+      .tackle-picker{border:1px solid var(--line);border-radius:12px;padding:8px;margin-top:8px;background:var(--surface2)}
+      .tackle-picker>input{width:100%;appearance:none;-webkit-appearance:none;background:var(--surface);border:1.5px solid var(--line);border-radius:10px;color:var(--ink);font:inherit;font-weight:600;padding:10px 12px;min-height:44px}
+      .tackle-picker>input:focus{outline:2px solid var(--accent);outline-offset:1px}
+      .tackle-list{max-height:38vh;overflow-y:auto;margin-top:4px}
+      .tackle-maker{font-size:11.5px;font-weight:900;color:var(--ink3);padding:10px 4px 2px}
+      .tackle-item{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:9px 12px;margin:3px 0;font:inherit;font-weight:600;font-size:13.5px;color:var(--ink);cursor:pointer}
+      .tackle-item.done{opacity:.45}
+      .tackle-item .st{font-size:11.5px;color:var(--accent);font-weight:800;white-space:nowrap}
       .catch-pop{position:absolute;z-index:5;width:230px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:10px;transform:translate(-50%,calc(-100% - 14px))}
       .catch-pop img{width:100%;height:120px;object-fit:cover;border-radius:8px;display:block;margin-bottom:8px;background:var(--surface2)}
       .catch-pop .f{font-weight:900;font-size:15px}
@@ -499,6 +517,7 @@
             <label class="catch-filter">港で絞り込み
               <select id="catchFilter" aria-label="港で絞り込み"><option value="">すべての港</option></select>
             </label>
+            <button class="btn sm" id="tackleBtn" type="button">タックルボックス</button>
             <button class="btn sun sm" id="addCatchBtn" type="button">＋ 記録を追加</button>
           </div>
           <div class="catch-list" id="catchList"><p class="catch-empty">読み込み中…</p></div>
@@ -536,7 +555,7 @@
         <p>波と水温は Open-Meteo の海洋モデルによる予報です。港によっては波の予報データが提供されておらず、その場合は「―」になります。</p>
 
         <h3>釣果記録の保存について</h3>
-        <p>釣果記録と写真は、この端末の中（IndexedDB）にだけ保存され、サーバーには送信されません。ブラウザやアプリのデータを消去したり、端末を初期化したりすると、記録と写真も消えます。大切な写真は別途バックアップをおすすめします。ウェブ版とAPK版では保存先が別々で、記録は同期されません。</p>
+        <p>釣果記録と写真は、この端末の中（IndexedDB）にだけ保存され、サーバーには送信されません。ブラウザやアプリのデータを消去したり、端末を初期化したりすると、記録と写真も消えます。大切な写真は別途バックアップをおすすめします。ウェブ版とAPK版では保存先が別々で、記録は同期されません。タックルボックスの登録内容も、この端末の中にだけ保存されます。</p>
         <p>各記録には、釣れた日時の潮位（計算値）と、満潮・干潮からの位置（例：干潮から何時間後か）が、港と日時から自動で計算されて記録されます。</p>
 
         <h3>出典・クレジット</h3>
@@ -573,15 +592,17 @@
               </div>
               <div class="fld">
                 <label for="cfFish">魚種 <span class="req">必須</span></label>
-                <input type="text" id="cfFish" list="fishList" placeholder="例：シーバス" autocomplete="off" required />
-                <datalist id="fishList">
-                  <option value="シーバス（スズキ）"></option><option value="マダイ"></option><option value="チヌ（クロダイ）"></option>
-                  <option value="ヒラメ"></option><option value="マゴチ"></option><option value="ブリ"></option><option value="ハマチ"></option>
-                  <option value="カンパチ"></option><option value="サワラ"></option><option value="タチウオ"></option><option value="アジ"></option>
-                  <option value="サバ"></option><option value="メバル"></option><option value="カサゴ"></option><option value="キジハタ（アコウ）"></option>
-                  <option value="アオリイカ"></option><option value="コウイカ"></option><option value="タコ"></option><option value="シロギス"></option>
-                  <option value="カレイ"></option><option value="アイナメ"></option><option value="ソイ"></option><option value="グレ（メジナ）"></option>
-                </datalist>
+                <select id="cfFish" required>
+                  <option value="">選択してください</option>
+                  <option>シーバス（スズキ）</option><option>マダイ</option><option>チヌ（クロダイ）</option>
+                  <option>ヒラメ</option><option>マゴチ</option><option>ブリ</option><option>ハマチ</option>
+                  <option>カンパチ</option><option>ヒラマサ</option><option>サワラ</option><option>タチウオ</option><option>アジ</option>
+                  <option>サバ</option><option>メバル</option><option>カサゴ</option><option>キジハタ（アコウ）</option>
+                  <option>アオリイカ</option><option>コウイカ</option><option>タコ</option><option>シロギス</option>
+                  <option>カレイ</option><option>アイナメ</option><option>ソイ</option><option>グレ（メジナ）</option>
+                  <option value="__other">その他（自由記入）</option>
+                </select>
+                <input type="text" id="cfFishOther" placeholder="魚種を入力" autocomplete="off" hidden />
               </div>
               <div class="fld">
                 <label for="cfSize">サイズ（cm）</label>
@@ -597,8 +618,28 @@
                 </select>
               </div>
               <div class="fld">
-                <label for="cfLureDetail">ルアー名・カラーなど（自由記入）</label>
-                <input type="text" id="cfLureDetail" placeholder="例：セットアッパー125S ピンク" autocomplete="off" />
+                <label for="cfLureBox">ルアー（タックルボックス）</label>
+                <select id="cfLureBox"></select>
+                <input type="text" id="cfLureDetail" placeholder="例：セットアッパー125S ピンク" autocomplete="off" hidden />
+              </div>
+              <div class="fld">
+                <label for="cfRod">ロッド</label>
+                <select id="cfRod"></select>
+                <input type="text" id="cfRodOther" placeholder="ロッド名を入力" autocomplete="off" hidden />
+              </div>
+              <div class="fld">
+                <label for="cfReel">リール</label>
+                <select id="cfReel"></select>
+                <input type="text" id="cfReelOther" placeholder="リール名を入力" autocomplete="off" hidden />
+              </div>
+              <div class="fld">
+                <label for="cfLine">ライン</label>
+                <select id="cfLine"></select>
+                <input type="text" id="cfLineOther" placeholder="例：PE1.2号＋リーダー25lb" autocomplete="off" hidden />
+              </div>
+              <div class="fld">
+                <label aria-hidden="true">&nbsp;</label>
+                <button class="btn sm" id="cfTackleBtn" type="button">タックルボックスを編集</button>
               </div>
               <div class="fld full">
                 <label for="cfMemo">メモ（任意）</label>
@@ -611,6 +652,18 @@
               <button class="btn primary grow" id="cfSave" type="submit">この内容で保存</button>
             </div>
           </form>
+        </div>
+      </div>
+
+      <!-- タックルボックス -->
+      <div class="modal-back" id="tackleModal" hidden style="z-index:60">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tackleTitle">
+          <h3 id="tackleTitle">タックルボックス</h3>
+          <p class="hint">よく使うルアー・ロッド・リール・ラインを登録しておくと、釣果の記録で選ぶだけになります。「リストから選ぶ」で主要メーカーの現行モデルからも追加できます。登録内容はこの端末の中にだけ保存されます。</p>
+          <div id="tackleSecs"></div>
+          <div class="btnrow">
+            <button class="btn primary grow" id="tackleClose" type="button">閉じる</button>
+          </div>
         </div>
       </div>
 
@@ -2334,11 +2387,12 @@ function renderCatchList(){
     var row = document.createElement("div");
     row.className = "catch-row";
     var lureTxt = [rec.lureType, rec.lureDetail].filter(Boolean).join(" ・ ");
+    var tackleTxt = [rec.rod ? "ロッド：" + rec.rod : "", rec.reel ? "リール：" + rec.reel : "", rec.line ? "ライン：" + rec.line : ""].filter(Boolean).join("　");
     row.innerHTML =
       (u ? '<img class="thumb" src="' + u + '" alt="' + esc(rec.fish) + 'の写真" loading="lazy" />' : '<div class="noimg">写真なし</div>') +
       '<div class="when"><div class="d">' + (p.mo + 1) + '/' + p.d + '（' + WDAYS[p.wd] + '）<span class="mono"> ' + fmtTime(rec.time) + '</span></div><div class="p">' + esc(rec.portName) + '港</div></div>' +
       '<div class="what"><div class="fish">' + esc(rec.fish) + (rec.size ? '<span class="sz mono">' + esc(rec.size) + ' cm</span>' : '') + '</div>' +
-      '<div class="meta">' + (lureTxt ? 'ルアー：' + esc(lureTxt) + '　' : '') + '潮位 <span class="mono">' + Math.round(rec.tideHeight) + 'cm</span>・' + esc(rec.tideShort || rec.tidePhase || "") + '</div>' +
+      '<div class="meta">' + (lureTxt ? 'ルアー：' + esc(lureTxt) + '　' : '') + '潮位 <span class="mono">' + Math.round(rec.tideHeight) + 'cm</span>・' + esc(rec.tideShort || rec.tidePhase || "") + (tackleTxt ? '<br />' + esc(tackleTxt) : '') + '</div>' +
       (rec.memo ? '<div class="memo">' + esc(rec.memo) + '</div>' : '') + '</div>' +
       '<div class="acts"><button class="btn sm" type="button" data-act="jump">グラフで見る</button><button class="btn sm" type="button" data-act="edit">編集</button><button class="btn sm danger-o" type="button" data-act="del">削除</button></div>';
     row.querySelector('[data-act="edit"]').addEventListener("click", function(){ openCatchForm(rec.id); });
@@ -2380,10 +2434,12 @@ function svgMarkBind(port, startMs, X, Y, W, H){
       pop.style.top = Math.max(150, Y(h) / H * rect.height) + "px";
       var u = photoUrl(rec);
       var lureTxt = [rec.lureType, rec.lureDetail].filter(Boolean).join(" ・ ");
+      var tackleTxt = [rec.rod ? "ロッド：" + rec.rod : "", rec.reel ? "リール：" + rec.reel : "", rec.line ? "ライン：" + rec.line : ""].filter(Boolean).join("　");
       pop.innerHTML = (u ? '<img src="' + u + '" alt="' + esc(rec.fish) + 'の写真" />' : "") +
         '<div class="f">' + esc(rec.fish) + (rec.size ? ' <span class="mono">' + esc(rec.size) + 'cm</span>' : "") + '</div>' +
         '<div class="m">' + fmtDate(new Date(rec.time)) + ' ' + fmtTime(rec.time) + ' ・ ' + esc(rec.portName) + '港<br />' +
         (lureTxt ? 'ルアー：' + esc(lureTxt) + '<br />' : "") +
+        (tackleTxt ? esc(tackleTxt) + '<br />' : "") +
         '潮位 <span class="mono">' + Math.round(rec.tideHeight) + 'cm</span> ・ ' + esc(rec.tideShort || "") + '</div>' +
         '<div class="row"><button class="btn sm" type="button" id="popEdit">編集</button><button class="btn sm grow" type="button" id="popClose" style="flex:1">閉じる</button></div>';
       pop.hidden = false;
@@ -2395,6 +2451,183 @@ function svgMarkBind(port, startMs, X, Y, W, H){
     svgMarkBind._docBound = true;
     document.addEventListener("click", function(e){ var p = $("catchPop"); if (p && !p.hidden && !p.contains(e.target)) p.hidden = true; });
   }
+}
+/* ---------- タックルボックス（localStorageに端末内保存） ---------- */
+var TACKLE_CATS = [
+  { key: "lure", label: "ルアー", ph: "例：セットアッパー125S ピンク" },
+  { key: "rod", label: "ロッド", ph: "例：コルトスナイパーXR S100MH" },
+  { key: "reel", label: "リール", ph: "例：ツインパワーSW 6000XG" },
+  { key: "line", label: "ライン", ph: "例：PE1.2号＋リーダー25lb" }
+];
+function loadTackle(){
+  var t = { lure: [], rod: [], reel: [], line: [] };
+  try {
+    var raw = JSON.parse(localStorage.getItem("tg_tackle") || "{}");
+    TACKLE_CATS.forEach(function(c){ if (Array.isArray(raw[c.key])) t[c.key] = raw[c.key].filter(function(s){ return typeof s === "string" && s; }); });
+  } catch (e) {}
+  return t;
+}
+function saveTackle(t){ try { localStorage.setItem("tg_tackle", JSON.stringify(t)); } catch (e) {} }
+/* プリセットリスト（主要メーカーの現行モデル。青物ショア中心、2026-12-14調査） */
+var TACKLE_PRESETS = {"lure": [["マリア（Maria）", ["ムーチョ・ルチア", "ラピード", "ローデッド", "レガート", "ポップクイーン", "ダックダイブ", "ボアー", "フラペン ブルーランナー"]], ["デュエル／ヨーヅリ", ["ハードコア モンスターショット", "ハードコア ヘビーショット", "ハードコア ヘビーミノー", "ハードコア バレットブル", "ハードコア バレットダイブ", "ハードコア バレットファスト", "ハードコア ウォータードライブ"]], ["ジャッカル", ["ビッグバッカー", "ビッグバッカー E-ブレード", "ビッグバッカー アンチョピード", "ビッグバッカー フォールトリック", "ビッグバッカー 湾岸ミノー", "シアンポッパーロア"]], ["メジャークラフト", ["ジグパラ ショート", "ジグパラ セミロング", "ジグパラ スロー", "ジグパラ ジェット", "ジグパラ タングステン", "クロスライドジグ ヘビーメタル", "ボンバースピン"]], ["シマノ", ["コルトスナイパー アオモノキャッチャー", "イワシロケット", "コルトスナイパー ロックウォーク", "コルトスナイパー ロックフラット", "コルトスナイパー グラノダイブ", "コルトスナイパー ロックポップ", "コルトスナイパー ロックスライド", "オシア 別注平政"]], ["ダイワ", ["ショアラインシャイナーZ セットアッパー", "サムライジグR", "サムライジグR SS（スロースイマー）", "オーバードライブ", "ソルティガ カドラー", "ソルティガ ラフライド"]], ["ジャクソン", ["飛び過ぎダニエル", "飛び過ぎダニエルブレード", "ギャロップアシスト", "アスリート", "ピンテール サワラチューン", "メタルエフェクト ステイフォール", "プラウラー", "クレーバー"]], ["ブルーブルー", ["ガチペン", "ガチポップ", "バシュート", "ブローウィン", "フォルテン", "メタルシャルダス", "TGストライク"]], ["パームス", ["ジガロ", "ジガロマッシブ", "ジガロQR", "ジガロ スーパースライド", "グランバイツ ラッシュダイブ", "グランバイツ ブレイクヘッド", "スローブラットキャスト"]], ["ゼスタ（XESTA）", ["アフターバーナー", "アフターバーナー ミニ", "キャスティングニトロ", "マイクロビー", "ランウェイターボ SLSチューンド", "ランウェイブレイズ", "エビラン ブレード"]], ["ハヤブサ", ["ジャックアイ マキマキ", "ジャックアイ エース", "ジャックアイ クネクネ", "ジャックアイ フリフリバイブ", "ジャックアイ マキマキバイブ", "ジャックアイ マキマキスピン"]], ["カルティバ／オーナー（撃投）", ["撃投ジグ", "撃投ジグエアロ", "撃投ジグレベル", "撃投ジグストライク", "撃投ジグウルトラスロー", "撃投ジグTGエッジ", "撃投ジグハイパー", "投技ジグ"]], ["FCLラボ", ["T.B.O", "JD-P", "SPPスリム", "SPPミニ", "SSD", "IWP"]], ["タックルハウス", ["K-TEN セカンドジェネレーション K2F", "コンタクト フリッツ", "コンタクト ベゼル", "コンタクト ベゼルジャーク", "コンタクト フィードポッパー", "コンタクト ブリットペンシル", "コンタクト フィードシャロー"]]], "rod": [["シマノ", ["ソルティーアドバンス ショアモデル", "コルトスナイパー BB LSJ", "コルトスナイパー BB", "コルトスナイパー SS LSJ", "コルトスナイパー SS", "コルトスナイパー SS ロング", "コルトスナイパー XR", "コルトスナイパー XR MB", "コルトスナイパー エクスチューン", "コルトスナイパー リミテッド", "コルトスナイパー リミテッド ビッグゲーム", "ネッサ BB", "ネッサ XR"]], ["ダイワ", ["ショアジギング X", "ドラッガー X", "ドラッガー MX", "ドラッガー SX", "ドラッガー ブレイクスルー", "ドラッガー EX", "ドラッガー X SLSJ", "ドラッガー SX SLSJ", "オーバーゼア", "オーバーゼア SX", "オーバーゼア EX"]], ["メジャークラフト", ["ファーストキャスト ショアジギング", "ソルパラ ショアジギング", "クロステージ ショアジギング", "トリプルクロス ショアジギング", "クロスライド 5G"]], ["ヤマガブランクス", ["ブルースナイパー", "アーリー フォーサーフ"]], ["ゼナック", ["ミュートス アキュラ", "ミュートス ソニオ"]], ["リップルフィッシャー", ["ランナーエクシード", "モンスターインパクト", "アバリス"]], ["天龍（テンリュウ）", ["パワーマスター", "パワーマスター サンドウォーカー"]], ["アピア", ["グランデージ アトラス ブルーランナー"]], ["ジークラフト", ["セブンセンス SR モンスターサーフ", "セブンセンス SR モス"]], ["パームス", ["ショアガン エボルブ"]], ["ジャクソン", ["サーフトライブ", "オーシャンゲート ショアジグ", "オーシャンゲート サーフ", "オーシャンゲート サゴシ"]]], "reel": [["シマノ", ["ステラSW", "ツインパワーSW", "ストラディックSW", "スフェロスSW", "ツインパワーXD", "ツインパワー", "ヴァンキッシュ", "ヴァンフォード", "ストラディック", "アルテグラ", "ナスキー", "サハラ"]], ["ダイワ", ["ソルティガ", "セルテートSW", "セルテートHD", "カルディアSW", "BG SW", "ブラストLT", "セルテート", "カルディア", "レグザ", "フリームス", "レガリス"]], ["アブガルシア", ["ビーストSP", "レボSPロケット", "ロキサーニSP"]], ["ペン（PENN）", ["オーソリティ", "スラマーIV", "スピンフィッシャーVII", "クラッシュII", "バトルIV", "フィアースIV"]]], "line": [["PEライン：YGK（よつあみ）", ["Xブレイド フルドラグ TSR X8", "Xブレイド キャストマンブルースペシャルX8", "Xブレイド アップグレードX8", "Xブレイド アップグレードX4", "Xブレイド ジグマンウルトラX8", "Xブレイド スーパージグマンX8"]], ["PEライン：バリバス（モーリス）", ["アバニ キャスティングPE マックスパワーX8", "アバニ キャスティングPE マックスパワーX8 ショアマスター", "アバニ キャスティングPE マックスパワーX9 ショアマスター", "アバニ キャスティングPE SMP", "アバニ キャスティングPE SMP ヒラマサチューンX8", "アバニ ジギング10×10マックスパワーPE X9"]], ["PEライン：シマノ", ["オシア17＋", "オシア8", "ピットブル12", "ピットブル8", "ハードブル8+"]], ["PEライン：ダイワ", ["UVF ソルティガデュラセンサー×12EX＋Si3", "UVF ソルティガデュラセンサー×8＋Si2", "UVF PEデュラセンサー×8＋Si2"]], ["PEライン：サンライン", ["ソルティメイト フルコンタクトX8", "ソルティメイト PEジガーULT8本組", "ソルティメイト キャストアウェイPE"]], ["PEライン：デュエル", ["ハードコアX8プロ", "ハードコアX8", "ハードコア スーパーX8", "スーパーエックスワイヤー8"]], ["PEライン：クレハ（シーガー）", ["シーガー PE X8"]], ["PEライン：東レ", ["シーバスPE パワーゲーム", "ジギングPE パワーゲーム×8", "スーパーストロングPE×8"]], ["PEライン：ゴーセン", ["アンサー キャスティングPE X8", "ルーツPE×8", "ルーツPE×4"]], ["PEライン：山豊テグス（FAMELL）", ["PEレジンシェラー8", "PEレジンシェラー", "PEジギング8"]], ["ショックリーダー：YGK（よつあみ）", ["GALIS キャストマンアブソーバー", "GALIS キャストマンT.P3アブソーバー", "GALIS FCウルトラアブソーバーアンフィニ"]], ["ショックリーダー：バリバス（モーリス）", ["オーシャンレコード ショックリーダー", "アバニ ショックリーダー SMP ナイロン", "ショックリーダー［フロロカーボン］", "VEP ショックリーダー［ナイロン］"]], ["ショックリーダー：シマノ", ["オシア ナイロンキャスティングリーダー", "オシア EXフロロリーダー", "オシアジガー マスターフロロリーダー"]], ["ショックリーダー：ダイワ", ["ソルティガ フロロリーダーX'LINK（クロスリンク）", "ソルティガ ナイロンリーダー"]], ["ショックリーダー：サンライン", ["ソルティメイト システムショックリーダーFC", "ソルティメイト システムショックリーダーナイロン", "ソルトウォータースペシャル ポケットショックリーダーFC", "ソルトウォータースペシャル ポケットショックリーダーナイロン"]], ["ショックリーダー：デュエル", ["魚に見えないピンクフロロ ショックリーダー", "ハードコア パワーリーダーCN", "ハードコア パワーリーダーFC"]], ["ショックリーダー：クレハ（シーガー）", ["シーガー グランドマックスFX ショックリーダー", "シーガー プレミアムマックス ショックリーダー", "シーガー ショックリーダー プレミアムマックス ナイロン"]], ["ショックリーダー：東レ", ["ショックリーダー スムーズロックプラス", "シーバスリーダー パワーゲーム フロロ"]], ["ショックリーダー：ゴーセン", ["ルーツFCリーダー"]], ["ショックリーダー：山豊テグス（FAMELL）", ["耐摩耗ショックリーダー", "フロロショックリーダー", "スーパーショックリーダー"]]]};
+function renderTackleSecs(){
+  var box = $("tackleSecs");
+  box.innerHTML = "";
+  TACKLE_CATS.forEach(function(c){
+    var sec = document.createElement("div");
+    sec.className = "tackle-sec";
+    sec.innerHTML = "<h4>" + c.label + "</h4>" +
+      '<div class="tackle-chips" id="tkChips_' + c.key + '"></div>' +
+      '<div class="tackle-add"><input type="text" id="tkInp_' + c.key + '" placeholder="' + c.ph + '" autocomplete="off" />' +
+      '<button class="btn sm" type="button" data-add="' + c.key + '">追加</button>' +
+      '<button class="btn sm" type="button" data-pick="' + c.key + '">リストから選ぶ</button></div>' +
+      '<div class="tackle-picker" id="tkPick_' + c.key + '" hidden>' +
+      '<input type="text" id="tkSearch_' + c.key + '" placeholder="メーカー名・製品名で検索" autocomplete="off" />' +
+      '<div class="tackle-list" id="tkList_' + c.key + '"></div></div>';
+    box.appendChild(sec);
+  });
+  TACKLE_CATS.forEach(function(c){
+    updateTackleChips(c.key);
+    $("tkInp_" + c.key).addEventListener("keydown", function(e){
+      if (e.key === "Enter"){ e.preventDefault(); addTackleItem(c.key); }
+    });
+    $("tkSearch_" + c.key).addEventListener("input", function(){ renderPickerList(c.key); });
+  });
+  box.querySelectorAll("[data-add]").forEach(function(b){
+    b.addEventListener("click", function(){ addTackleItem(b.getAttribute("data-add")); });
+  });
+  box.querySelectorAll("[data-pick]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var key = b.getAttribute("data-pick");
+      var pick = $("tkPick_" + key);
+      pick.hidden = !pick.hidden;
+      b.textContent = pick.hidden ? "リストから選ぶ" : "リストを閉じる";
+      if (!pick.hidden) renderPickerList(key);
+    });
+  });
+}
+function updateTackleChips(key){
+  var t = loadTackle();
+  var box = $("tkChips_" + key);
+  if (!box) return;
+  box.innerHTML = t[key].length
+    ? t[key].map(function(name, i){ return '<span class="tackle-chip">' + esc(name) + '<button type="button" data-del="' + i + '" aria-label="' + esc(name) + 'を削除">×</button></span>'; }).join("")
+    : '<span class="tackle-none">まだ登録がありません</span>';
+  box.querySelectorAll("[data-del]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var t2 = loadTackle();
+      t2[key].splice(+b.getAttribute("data-del"), 1);
+      saveTackle(t2);
+      updateTackleChips(key);
+      renderPickerList(key);
+      fillTackleSelects();
+    });
+  });
+}
+function renderPickerList(key){
+  var list = $("tkList_" + key);
+  if (!list) return;
+  var st = list.scrollTop;
+  var q = ($("tkSearch_" + key).value || "").trim().toLowerCase();
+  var registered = loadTackle()[key];
+  var html = "";
+  (TACKLE_PRESETS[key] || []).forEach(function(group){
+    var maker = group[0], items = group[1].filter(function(name){
+      return !q || name.toLowerCase().indexOf(q) !== -1 || maker.toLowerCase().indexOf(q) !== -1;
+    });
+    if (!items.length) return;
+    html += '<div class="tackle-maker">' + esc(maker) + "</div>";
+    items.forEach(function(name){
+      var done = registered.indexOf(name) !== -1;
+      html += '<button type="button" class="tackle-item' + (done ? " done" : "") + '" data-name="' + esc(name) + '">' +
+        "<span>" + esc(name) + "</span>" + (done ? '<span class="st">登録済み</span>' : '<span class="st">＋追加</span>') + "</button>";
+    });
+  });
+  list.innerHTML = html || '<div class="tackle-none" style="padding:8px 4px">見つかりませんでした</div>';
+  list.scrollTop = st;
+  list.querySelectorAll(".tackle-item").forEach(function(b){
+    b.addEventListener("click", function(){
+      var name = b.getAttribute("data-name");
+      var t = loadTackle();
+      if (t[key].indexOf(name) === -1){ t[key].push(name); saveTackle(t); }
+      updateTackleChips(key);
+      renderPickerList(key);
+      fillTackleSelects();
+    });
+  });
+}
+function addTackleItem(key){
+  var inp = $("tkInp_" + key);
+  var name = inp.value.trim();
+  if (!name) return;
+  var t = loadTackle();
+  if (t[key].indexOf(name) === -1) t[key].push(name);
+  saveTackle(t);
+  inp.value = "";
+  updateTackleChips(key);
+  renderPickerList(key);
+  fillTackleSelects();
+  inp.focus();
+}
+/* フォームのタックル選択肢を再構築（現在の選択は保持） */
+var TACKLE_FIELDS = [
+  { key: "lure", sel: "cfLureBox", other: "cfLureDetail" },
+  { key: "rod", sel: "cfRod", other: "cfRodOther" },
+  { key: "reel", sel: "cfReel", other: "cfReelOther" },
+  { key: "line", sel: "cfLine", other: "cfLineOther" }
+];
+function fillTackleSelects(){
+  var t = loadTackle();
+  TACKLE_FIELDS.forEach(function(f){
+    var sel = $(f.sel);
+    if (!sel) return;
+    var cur = sel.value;
+    sel.innerHTML = '<option value="">選択しない</option>' +
+      t[f.key].map(function(name){ return '<option value="' + esc(name) + '">' + esc(name) + "</option>"; }).join("") +
+      '<option value="__other">その他（自由記入）</option>';
+    sel.value = (cur === "__other" || t[f.key].indexOf(cur) !== -1) ? cur : "";
+    syncOtherInput(f.sel, f.other);
+  });
+}
+function syncOtherInput(selId, otherId){
+  var sel = $(selId), other = $(otherId);
+  if (sel && other) other.hidden = sel.value !== "__other";
+}
+function tackleValue(selId, otherId){
+  var sel = $(selId);
+  if (!sel) return "";
+  return sel.value === "__other" ? $(otherId).value.trim() : sel.value;
+}
+/* 自由記入で入れたタックルは、次回から選べるようタックルボックスへ自動登録 */
+function autoRegisterTackle(){
+  var t = loadTackle(), changed = false;
+  TACKLE_FIELDS.forEach(function(f){
+    if ($(f.sel).value !== "__other") return;
+    var name = $(f.other).value.trim();
+    if (name && t[f.key].indexOf(name) === -1){ t[f.key].push(name); changed = true; }
+  });
+  if (changed) saveTackle(t);
+}
+function setTackleField(selId, otherId, value){
+  var sel = $(selId), other = $(otherId);
+  if (!sel) return;
+  value = value || "";
+  var found = false;
+  for (var i = 0; i < sel.options.length; i++) if (sel.options[i].value === value && value !== "") found = true;
+  if (!value){ sel.value = ""; other.value = ""; }
+  else if (found){ sel.value = value; other.value = ""; }
+  else { sel.value = "__other"; other.value = value; }
+  syncOtherInput(selId, otherId);
+}
+function openTackleBox(){
+  renderTackleSecs();
+  $("tackleModal").hidden = false;
+  document.body.style.overflow = "hidden";
+}
+function closeTackleBox(){
+  $("tackleModal").hidden = true;
+  if ($("catchModal").hidden) document.body.style.overflow = "";
+  fillTackleSelects();
 }
 /* ---------- 入力フォーム ---------- */
 var editingId = null, pendingPhoto = undefined; // undefined=変更なし, null=なし, Blob=新しい写真
@@ -2422,6 +2655,7 @@ function updateTidePreview(){
 }
 function openCatchForm(editId){
   buildFormPorts();
+  fillTackleSelects();
   editingId = editId || null;
   pendingPhoto = undefined;
   $("cfPhoto").value = "";
@@ -2434,17 +2668,24 @@ function openCatchForm(editId){
     $("cfWhen").value = msToInput(rec.time);
     var idx = PORTS.findIndex(function(p){ return p.name === rec.portName; });
     $("cfPort").value = idx >= 0 ? idx : state.portIdx;
-    $("cfFish").value = rec.fish || "";
+    setTackleField("cfFish", "cfFishOther", rec.fish || "");
     $("cfSize").value = rec.size || "";
     $("cfLure").value = rec.lureType || "";
-    $("cfLureDetail").value = rec.lureDetail || "";
+    setTackleField("cfLureBox", "cfLureDetail", rec.lureDetail || "");
+    setTackleField("cfRod", "cfRodOther", rec.rod || "");
+    setTackleField("cfReel", "cfReelOther", rec.reel || "");
+    setTackleField("cfLine", "cfLineOther", rec.line || "");
     $("cfMemo").value = rec.memo || "";
     if (rec.photo){ prev.src = photoUrl(rec); prev.style.display = "block"; }
   } else {
     $("cfWhen").value = msToInput(Date.now());
     $("cfPort").value = state.portIdx;
-    $("cfFish").value = ""; $("cfSize").value = "";
-    $("cfLure").value = ""; $("cfLureDetail").value = ""; $("cfMemo").value = "";
+    setTackleField("cfFish", "cfFishOther", ""); $("cfSize").value = "";
+    $("cfLure").value = ""; $("cfMemo").value = "";
+    setTackleField("cfLureBox", "cfLureDetail", "");
+    setTackleField("cfRod", "cfRodOther", "");
+    setTackleField("cfReel", "cfReelOther", "");
+    setTackleField("cfLine", "cfLineOther", "");
   }
   updateTidePreview();
   $("catchModal").hidden = false;
@@ -2477,11 +2718,22 @@ $("catchModal").addEventListener("click", function(e){ if (e.target === this) cl
 $("addCatchBtn").addEventListener("click", function(){ openCatchForm(null); });
 $("addCatchBtnTop").addEventListener("click", function(){ openCatchForm(null); });
 $("catchFilter").addEventListener("change", renderCatchList);
+$("cfFish").addEventListener("change", function(){ syncOtherInput("cfFish", "cfFishOther"); });
+TACKLE_FIELDS.forEach(function(f){
+  $(f.sel).addEventListener("change", function(){ syncOtherInput(f.sel, f.other); });
+});
+$("tackleBtn").addEventListener("click", openTackleBox);
+$("cfTackleBtn").addEventListener("click", openTackleBox);
+$("tackleClose").addEventListener("click", closeTackleBox);
+$("tackleModal").addEventListener("click", function(e){ if (e.target === this) closeTackleBox(); });
 $("catchForm").addEventListener("submit", function(e){
   e.preventDefault();
   var ms = inputToMs($("cfWhen").value);
-  var fish = $("cfFish").value.trim();
-  if (ms == null || !fish){ return; }
+  var fish = tackleValue("cfFish", "cfFishOther");
+  if (ms == null || !fish){
+    if (!fish) ($("cfFish").value === "__other" ? $("cfFishOther") : $("cfFish")).focus();
+    return;
+  }
   var port = PORTS[+$("cfPort").value];
   var ctx = tideContext(port, ms);
   var old = null;
@@ -2492,7 +2744,10 @@ $("catchForm").addEventListener("submit", function(e){
     fish: fish,
     size: $("cfSize").value === "" ? null : +$("cfSize").value,
     lureType: $("cfLure").value,
-    lureDetail: $("cfLureDetail").value.trim(),
+    lureDetail: tackleValue("cfLureBox", "cfLureDetail"),
+    rod: tackleValue("cfRod", "cfRodOther"),
+    reel: tackleValue("cfReel", "cfReelOther"),
+    line: tackleValue("cfLine", "cfLineOther"),
     memo: $("cfMemo").value.trim(),
     photo: pendingPhoto !== undefined ? pendingPhoto : (old ? old.photo : null),
     tideHeight: Math.round(ctx.height),
@@ -2500,6 +2755,7 @@ $("catchForm").addEventListener("submit", function(e){
     tideShort: ctx.short,
     updatedAt: Date.now()
   };
+  autoRegisterTackle();
   if (editingId) rec.id = editingId; else rec.createdAt = Date.now();
   var btn = $("cfSave"); btn.disabled = true; btn.textContent = "保存中…";
   idbSave(rec).then(function(){
