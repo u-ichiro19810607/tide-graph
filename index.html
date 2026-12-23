@@ -338,18 +338,19 @@
       .catch-filter{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink2);font-weight:700}
       .catch-filter select{min-height:40px;padding:6px 30px 6px 10px;font-size:13.5px;width:auto}
       .catch-list{display:flex;flex-direction:column}
-      .catch-row{display:grid;grid-template-columns:92px 132px 1fr auto;gap:12px;align-items:center;padding:10px 4px;border-bottom:1px dashed var(--line)}
+      .catch-row{display:grid;grid-template-columns:92px 1fr;gap:2px 12px;align-items:start;padding:12px 4px;border-bottom:1px dashed var(--line)}
       .catch-row:last-child{border-bottom:none}
-      .catch-row img.thumb{width:92px;height:70px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--surface2);display:block}
-      .catch-row .noimg{width:92px;height:70px;border-radius:8px;border:1px dashed var(--line);background:var(--surface2);display:flex;align-items:center;justify-content:center;color:var(--ink3);font-size:11.5px;font-weight:700}
+      .catch-row img.thumb{grid-row:1/span 3;width:92px;height:70px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--surface2);display:block}
+      .catch-row .noimg{grid-row:1/span 3;width:92px;height:70px;border-radius:8px;border:1px dashed var(--line);background:var(--surface2);display:flex;align-items:center;justify-content:center;color:var(--ink3);font-size:11.5px;font-weight:700}
+      .catch-row .when{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
       .catch-row .when .d{font-weight:900;font-size:14.5px}
       .catch-row .when .p{color:var(--ink2);font-size:12.5px}
       .catch-row .what .fish{font-weight:900;font-size:16px}
       .catch-row .what .fish .sz{color:var(--accent-deep);font-size:14px;margin-left:6px}
       @media (prefers-color-scheme: dark){.catch-row .what .fish .sz{color:var(--accent)}}
-      .catch-row .what .meta{color:var(--ink2);font-size:12.5px;line-height:1.5}
+      .catch-row .what .meta{color:var(--ink2);font-size:12.5px;line-height:1.6;overflow-wrap:anywhere}
       .catch-row .what .memo{color:var(--ink2);font-size:12.5px}
-      .catch-row .acts{display:flex;gap:6px}
+      .catch-row .acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;margin-top:8px}
       .catch-empty{padding:18px 6px;color:var(--ink2);font-size:13.5px}
       /* タックルボックス */
       .tackle-sec{margin-top:14px}
@@ -403,9 +404,8 @@
       .modal .btnrow .grow{flex:1}
       .tide-preview{background:var(--accent-soft);border-radius:10px;padding:9px 12px;font-size:13px;font-weight:600;margin-top:12px;display:none}
       @media (max-width:600px){
-        .catch-row{grid-template-columns:76px 1fr;grid-template-rows:auto auto}
+        .catch-row{grid-template-columns:76px 1fr}
         .catch-row img.thumb,.catch-row .noimg{width:76px;height:60px}
-        .catch-row .acts{grid-column:2}
         .fgrid{grid-template-columns:1fr}
       }
     </style>
@@ -2390,12 +2390,17 @@ function renderCatchList(){
     var row = document.createElement("div");
     row.className = "catch-row";
     var lureTxt = [rec.lureType, rec.lureDetail].filter(Boolean).join(" ・ ");
-    var tackleTxt = [rec.rod ? "ロッド：" + rec.rod : "", rec.reel ? "リール：" + rec.reel : "", rec.line ? "ライン：" + rec.line : ""].filter(Boolean).join("　");
+    var metaLines = [];
+    if (lureTxt) metaLines.push("ルアー：" + esc(lureTxt));
+    metaLines.push('潮位 <span class="mono">' + Math.round(rec.tideHeight) + 'cm</span>・' + esc(rec.tideShort || rec.tidePhase || ""));
+    if (rec.rod) metaLines.push("ロッド：" + esc(rec.rod));
+    if (rec.reel) metaLines.push("リール：" + esc(rec.reel));
+    if (rec.line) metaLines.push("ライン：" + esc(rec.line));
     row.innerHTML =
       (u ? '<img class="thumb" src="' + u + '" alt="' + esc(rec.fish) + 'の写真" loading="lazy" />' : '<div class="noimg">写真なし</div>') +
       '<div class="when"><div class="d">' + (p.mo + 1) + '/' + p.d + '（' + WDAYS[p.wd] + '）<span class="mono"> ' + fmtTime(rec.time) + '</span></div><div class="p">' + esc(rec.portName) + '港</div></div>' +
       '<div class="what"><div class="fish">' + esc(rec.fish) + (rec.size ? '<span class="sz mono">' + esc(rec.size) + ' cm</span>' : '') + '</div>' +
-      '<div class="meta">' + (lureTxt ? 'ルアー：' + esc(lureTxt) + '　' : '') + '潮位 <span class="mono">' + Math.round(rec.tideHeight) + 'cm</span>・' + esc(rec.tideShort || rec.tidePhase || "") + (tackleTxt ? '<br />' + esc(tackleTxt) : '') + '</div>' +
+      '<div class="meta">' + metaLines.join("<br />") + '</div>' +
       (rec.memo ? '<div class="memo">' + esc(rec.memo) + '</div>' : '') + '</div>' +
       '<div class="acts"><button class="btn sm" type="button" data-act="jump">グラフで見る</button><button class="btn sm" type="button" data-act="edit">編集</button><button class="btn sm danger-o" type="button" data-act="del">削除</button></div>';
     row.querySelector('[data-act="edit"]').addEventListener("click", function(){ openCatchForm(rec.id); });
